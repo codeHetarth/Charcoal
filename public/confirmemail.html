@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Confirm Email</title>
+  <link rel="icon" type="image/x-icon" href="/Logo/logo.ico">
+  <link rel="icon" type="image/png" sizes="16x16" href="/Logo/logo16x16.png">
+  <link rel="icon" type="image/png" sizes="32x32" href="/Logo/logo32x32.png">
+  <link rel="icon" type="image/png" sizes="48x48" href="/Logo/logo48x48.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="/Logo/logo180x180.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="/Logo/logo192x192.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="/Logo/logo512x512.png">
+  <link rel="stylesheet" href="/forgotpassword.css">
+</head>
+<body>
+    <header>
+        <nav class="navbar">
+          <div>
+            <a class="logo" href="/landingpage" id="logoLink">
+                  <img src="/Logo/Logo.png">
+                  <span>Charcoal</span>
+            </a>
+          </div>
+        </nav>
+    </header>
+
+<section class="forgot-password-section">
+    <div id="confirm-email-view" class="forgot-password-view">
+        <div class="forgot-password-div1">
+            <h1>Choose your password</h1>
+            <p>This confirms the email address and sets the password for the account.</p>
+        </div>
+
+        <div class="forgot-password-form">
+            <form id="confirmEmailForm">
+                <input type="text" name="name" placeholder="Full Name" required autocomplete="name" maxlength="100">
+                <p class="password-hint">At least 8 characters.
+                    <br>Do not use your name, email, or a common password.</p>
+                <input type="password" name="password" placeholder="Password" required autocomplete="new-password" minlength="8" maxlength="128">
+                <input type="password" name="confirmPassword" placeholder="Confirm Password" required autocomplete="new-password" minlength="8" maxlength="128">
+                <button type="submit">Confirm Email</button>
+            </form>
+        </div>
+
+        <div class="forgot-password-div3">
+            <a href="/auth/login">Back to Login</a>
+        </div>
+    </div>
+</section>
+
+<script src="/password-policy.js"></script>
+<script src="/confirmemail.js"></script>
+</body>
+</html>

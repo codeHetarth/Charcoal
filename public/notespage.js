@@ -58,7 +58,7 @@ if (textAreaMount) {
   });
 }
 
-// Opens an in-editor hyperlink in a new browsing context, if the target is a valid URL. //
+// Cancels the browser's default for every editor link. Only http, https, and mailto open in a new tab. //
 function openEditorLink(event) {
   const target = event.target;
   if (!(target instanceof Element)) return false;
@@ -66,11 +66,12 @@ function openEditorLink(event) {
   const anchor = target.closest("a");
   if (!anchor || !textAreaMount.contains(anchor)) return false;
 
-  const href = anchor.getAttribute("href");
-  if (!isLinkHref(href)) return false;
-
   event.preventDefault();
   event.stopPropagation();
+
+  const href = anchor.getAttribute("href");
+  if (!isLinkHref(href)) return true;
+
   window.open(href, "_blank", "noopener,noreferrer");
   return true;
 }
@@ -181,6 +182,70 @@ function isMarkdownLinkText(text) {
 // True when the string is a standalone http(s) URL. //
 function isBareUrlText(text) {
   return /^https?:\/\/\S+$/i.test(text.trim());
+}
+
+const PASTE_TAGS = new Set([
+  "p", "br", "strong", "em", "b", "i", "s", "del", "code", "pre",
+  "ul", "ol", "li", "blockquote", "h1", "h2", "h3", "h4", "h5", "h6",
+  "hr", "table", "thead", "tbody", "tr", "th", "td", "a",
+]);
+
+const DROP_PASTE_TAGS = new Set([
+  "script", "style", "iframe", "object", "embed", "noscript", "template", "svg", "math",
+]);
+
+function escapeHtmlText(value) {
+  return String(value)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+}
+
+// Rebuilds clipboard HTML with a fixed set of tags. Scripts, images, and other attributes are dropped. //
+function sanitizePastedHtml(html) {
+  const template = document.createElement("template");
+  template.innerHTML = html;
+  const root = document.createElement("div");
+
+  function appendSafe(parent, node) {
+    if (node.nodeType === Node.TEXT_NODE) {
+      parent.appendChild(document.createTextNode(node.textContent));
+      return;
+    }
+    if (node.nodeType !== Node.ELEMENT_NODE) return;
+
+    const tag = node.tagName.toLowerCase();
+    if (DROP_PASTE_TAGS.has(tag)) return;
+    if (!PASTE_TAGS.has(tag)) {
+      for (const child of node.childNodes) appendSafe(parent, child);
+      return;
+    }
+
+    const el = document.createElement(tag);
+    if (tag === "a") {
+      let href = "";
+      try {
+        const url = new URL(node.getAttribute("href") || "", window.location.href);
+        if (url.protocol === "http:" || url.protocol === "https:" || url.protocol === "mailto:") {
+          href = url.href;
+        }
+      } catch {
+        href = "";
+      }
+      if (!href) {
+        for (const child of node.childNodes) appendSafe(parent, child);
+        return;
+      }
+      el.setAttribute("href", href);
+    }
+
+    for (const child of node.childNodes) appendSafe(el, child);
+    parent.appendChild(el);
+  }
+
+  for (const child of template.content.childNodes) appendSafe(root, child);
+  return root.innerHTML;
 }
 
 /**
@@ -467,13 +532,9 @@ async function createEditor(content) {
             const code = template.content.querySelector("pre, code");
             const text = (code?.textContent || "").trim();
             if (code && (isMarkdownLinkText(text) || isBareUrlText(text))) {
-              const escaped = text
-                .replaceAll("&", "&amp;")
-                .replaceAll("<", "&lt;")
-                .replaceAll(">", "&gt;");
-              return `<p>${escaped}</p>`;
+              return `<p>${escapeHtmlText(text)}</p>`;
             }
-            return html;
+            return sanitizePastedHtml(html);
           }
         }));
         ctx.get(listenerCtx).markdownUpdated((ctx, markdown) => {

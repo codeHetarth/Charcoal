@@ -179,7 +179,7 @@ document.getElementById("register-form").addEventListener("submit", async (e) =>
         if (created.needsVerification) {
             showMessage(
                 "Confirm your email",
-                "A confirmation link has been sent to your email. Confirm your email to sign in. The link expires in 24 hours.",
+                "A confirmation link has been sent to your email. Open it and choose the password you will use to sign in. The link expires in 24 hours.",
                 "Back to Login"
             );
             return;

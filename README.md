@@ -14,7 +14,7 @@ The notes sidebar is used to create and select a note. On narrow viewports a dra
 
 Account features include registration, login, profile updates (name and email), logout, and account deletion. Deleting an account requires the current password and also removes that account’s notes and sessions. Passwords must be 8 to 128 characters, must not contain the account name or email, and must not be a common password. A reset password must differ from the current one.
 
-If a [Resend](https://resend.com/) API key is configured, the application sends transactional email: address confirmation, welcome, password reset, notice of an email change, and deletion confirmation. A new account cannot sign in until the address is confirmed. Confirmation links expire after 24 hours. Changing the email requires the current password; the new address is stored only as a pending address until that link is used, and the current address is notified. Password-reset links expire after 15 minutes and sign out every existing session. If the key is omitted, accounts are created and signed in immediately, an email change is applied at once, and email features are skipped. 
+If a [Resend](https://resend.com/) API key is configured, the application sends transactional email: address confirmation, welcome, password reset, notice of an email change, and deletion confirmation. A new account cannot sign in until the person who opens the confirmation link chooses the account password. Registering that address again while it is still unverified does not replace the stored name or password. Confirmation links expire after 24 hours. Changing the email requires the current password; the new address is stored only as a pending address until that link is used, and the current address is notified. Password-reset links expire after 15 minutes and sign out every existing session. The reset token is replaced only when the message is accepted for delivery. If the key is omitted, accounts are created and signed in immediately, an email change is applied at once, and email features are skipped. 
 
 ## Implementation
 
@@ -23,8 +23,8 @@ The server is Node.js with Express.
 PostgreSQL stores users, notes, email and password tokens, and sessions.
 Sessions use express-session with connect-pg-simple, so the session row lives in the `session` table. The cookie is `connect.sid` (httpOnly, SameSite=Lax, and Secure when `NODE_ENV=production`).
 Passwords are stored as bcrypt hashes. Reset and confirmation tokens are stored as SHA-256 hashes.
-The server sets `X-Frame-Options`, `X-Content-Type-Options`, and `Referrer-Policy`, and it rate-limits registration, login, and password-reset requests.
-Milkdown 7 is loaded from [esm.sh](https://esm.sh/) when the notes page is opened.
+The server sets `X-Frame-Options`, `X-Content-Type-Options`, and `Referrer-Policy`, and it rate-limits registration, login, and password-reset requests. It does not trust `X-Forwarded-For`.
+Milkdown 7.21.3 is bundled into `public/vendor/notespage.js` and served with the notes page. After editing `public/notespage.js`, rebuild that file from `Backend/` with `npm run build:editor`.
 
 ## Project structure
 
@@ -47,7 +47,8 @@ Routes (older `*.html` paths redirect to these):
 - `/notespage` — notes editor
 - `/auth/login`, `/auth/register` — login and registration (`/auth` redirects to login)
 - `/forgotpassword`, `/resetpassword` — password reset
-- `/verify-email` — confirm an address from the emailed link
+- `/verify-email` — open a confirmation link from email
+- `/auth/confirm` — choose the password that activates a new account
 - `/privacy`, `/terms`, `/legal` — legal documents
 
 ## Requirements
@@ -164,7 +165,7 @@ GitHub Flavored Markdown is enabled. That includes tables, task lists, strikethr
 
 **Note** shows the rendered note. **Markdown** shows and edits the source. Typing in either view updates the saved note. The title field is separate from headings inside the note: it is the name in the sidebar and the file name used on export.
 
-The editor keeps markdown links and code blocks usable while typing, including leaving a code block with a new paragraph. It loads the Milkdown scripts from esm.sh when the notes page opens.
+The editor keeps markdown links and code blocks usable while typing, including leaving a code block with a new paragraph. The notes page loads the local Milkdown bundle. Pasted HTML is reduced to a fixed set of formatting tags, and a link in the editor opens a new tab only for `http`, `https`, and `mailto`.
 
 ## API
 
@@ -174,8 +175,10 @@ Authenticated requests send the session cookie (`credentials: include`).
 
 | Method | Path | Description |
 | --- | --- | --- |
-| `POST` | `/auth/register` | Create an account. Signs in immediately when email delivery is off; otherwise sends a confirmation link (24 hours) |
-| `GET` | `/verify-email` | Confirm a new address, or apply a pending email change and sign out every existing session |
+| `POST` | `/auth/register` | Create an account. Signs in immediately when email delivery is off. Otherwise sends a confirmation link (24 hours) and leaves an unverified account's name and password unchanged |
+| `GET` | `/verify-email` | Send a new-account link to the password form, or apply a pending email change and sign out every existing session |
+| `GET` | `/auth/confirm` | Password form for a new-account confirmation link |
+| `POST` | `/auth/confirm-email` | Set the name and password from that form and mark the email verified |
 | `POST` | `/auth/login` | Sign in. Issues a new session id. Refuses an account whose email is not confirmed |
 | `POST` | `/auth/logout` | Sign out |
 | `GET` | `/auth/me` | Current user (`id`, `name`, `email`) |

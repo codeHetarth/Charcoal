@@ -78,6 +78,8 @@ Email delivery is off, so `POST /auth/forgot-password` does not store a token. T
 | `POST /auth/forgot-password` with `{}` | **400** `{ "error": "Email is required" }` |
 | `POST /auth/forgot-password` with `{ "email": "nobody@example.com" }` | **200** `{ "message": "If an account exists, a password reset link has been sent." }` |
 | `POST /auth/forgot-password` with `{ "email": "<registered email>" }` | **200** and the same message. `password_reset_tokens` has no row for that account. |
+| Delivery is forced on, a reset token is already stored, and the mail sender throws. `POST /auth/forgot-password` with `{ "email": "<registered email>" }` | **500**. The stored token hash is unchanged. |
+| That address has already been mailed five times this hour. `POST /auth/forgot-password` with the same email | **200** and the generic message. The sender is not called, and the stored token hash is unchanged. |
 | `GET /auth/verify-reset-token?token=nope` | **200** `{ "valid": false }` |
 | `POST /auth/reset-password` with `{ "token": "not-a-token", "password": "Fresh-Page-4" }` | **400** `{ "error": "Token and password are required" }` |
 | `POST /auth/reset-password` with a 64-character hex token that was never stored, and password `"Fresh-Page-4"` | **400** `{ "error": "Invalid or expired reset link" }` |
@@ -88,3 +90,22 @@ Email delivery is off, so `POST /auth/forgot-password` does not store a token. T
 | `GET /auth/me` with the session from before the reset | **401** `{ "error": "Not logged in" }` |
 | `POST /auth/login` with `{ "email": "<registered email>", "password": "Notebook-9k" }` | **401** `{ "error": "Invalid email or password" }` |
 | `POST /auth/login` with `{ "email": "<registered email>", "password": "Fresh-Page-4" }` | **200** `{ "id": <account id>, "name": "Casey Quinn", "email": "<registered email>" }` |
+
+## Email confirmation
+
+Delivery is forced on for this case, and the mail sender records the message instead of sending it.
+
+| Input | Expected result |
+| --- | --- |
+| `POST /auth/register` with `{ "name": "First Owner", "email": "<new test email>", "password": "Notebook-9k" }` | **200** `{ "needsVerification": true }` |
+| `POST /auth/register` again with `{ "name": "Later Person", "email": "<that email>", "password": "Different-8k" }` | **200** `{ "needsVerification": true }`. The stored name and password hash stay as they were after the first request, and `email_verified` stays false. |
+| `GET /verify-email?token=<token from the latest recorded message>` | **302** to `/auth/confirm?token=<that token>`. `email_verified` stays false. |
+| `POST /auth/confirm-email` with `{ "token": "<that token>", "name": "Mailbox Owner", "password": "Chosen-Page-4" }` | **200** `{ "message": "Email confirmed" }` |
+| `POST /auth/login` with `"Notebook-9k"` or `"Different-8k"` | **401** `{ "error": "Invalid email or password" }` |
+| `POST /auth/login` with `{ "email": "<that email>", "password": "Chosen-Page-4" }` | **200** with name `"Mailbox Owner"` |
+
+## Auth rate limit
+
+| Input | Expected result |
+| --- | --- |
+| Up to 21 `POST /auth/login` requests, each with a different `X-Forwarded-For` value and `{ "email": "nobody@example.com", "password": "not-the-password" }` | One response is **429** before 21 responses have been **401**. |

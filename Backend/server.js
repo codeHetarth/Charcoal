@@ -78,7 +78,24 @@ function emailDeliveryEnabled() {
   return Boolean(process.env.RESEND_API_KEY);
 }
 
-const resend = emailDeliveryEnabled() ? new Resend(process.env.RESEND_API_KEY) : null;
+let resendClient = null;
+function getResend() {
+  if (!emailDeliveryEnabled()) return null;
+  if (!resendClient) resendClient = new Resend(process.env.RESEND_API_KEY);
+  return resendClient;
+}
+
+const mail = {
+  async send(payload) {
+    const client = getResend();
+    if (!client) {
+      const err = new Error("Email delivery is not configured");
+      err.code = "EMAIL_DISABLED";
+      throw err;
+    }
+    return client.emails.send(payload);
+  },
+};
 
 function appBaseUrl() {
   const configured = (process.env.APP_BASE_URL || "").trim().replace(/\/$/, "");
@@ -138,18 +155,18 @@ function claimEmailSend(address) {
   return true;
 }
 
-async function sendHtmlEmail({ to, subject, html }) {
-  if (!resend) {
+async function sendHtmlEmail({ to, subject, html, alreadyClaimed = false }) {
+  if (!emailDeliveryEnabled()) {
     const err = new Error("Email delivery is not configured");
     err.code = "EMAIL_DISABLED";
     throw err;
   }
-  if (!claimEmailSend(to)) {
+  if (!alreadyClaimed && !claimEmailSend(to)) {
     const err = new Error("Too many emails to this address");
     err.code = "EMAIL_RATE_LIMIT";
     throw err;
   }
-  return resend.emails.send({
+  return mail.send({
     from: "onboarding@resend.dev",
     to,
     subject,
@@ -231,7 +248,9 @@ const cookieBase = {
   path: "/",
 };
 
-app.set("trust proxy", 1);
+// This process is reached directly. A client-supplied X-Forwarded-For value
+// must not choose req.ip, because register, login, and reset limits bucket on it.
+app.set("trust proxy", false);
 
 app.use(
   session({
@@ -390,37 +409,44 @@ app.post("/auth/register", authWriteLimit, async (req, res) => {
       return res.status(400).json({ error: policyError });
     }
 
-    const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
     const verify = emailDeliveryEnabled();
     const existing = await pool.query(
-      "SELECT id, email_verified FROM users WHERE email = $1",
+      "SELECT id, name, email_verified FROM users WHERE email = $1",
       [email]
     );
 
-    // An unverified address can be claimed by whoever can read the confirmation mail.
+    // A verified address cannot be registered again. An unverified address keeps
+    // the name and password already stored. With delivery on, the mailbox owner
+    // chooses the password when they open the confirmation link.
     if (existing.rows.length > 0) {
       const row = existing.rows[0];
       if (row.email_verified) {
         return res.status(409).json({ error: "Email already registered" });
       }
-      await pool.query(
-        "UPDATE users SET name = $1, password_hash = $2, email_verified = $3 WHERE id = $4",
-        [name, passwordHash, !verify, row.id]
-      );
       if (!verify) {
+        const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+        await pool.query(
+          "UPDATE users SET name = $1, password_hash = $2, email_verified = TRUE WHERE id = $3",
+          [name, passwordHash, row.id]
+        );
         await establishLogin(req, { id: row.id });
         return res.json({ id: row.id, name, email });
+      }
+      if (!claimEmailSend(email)) {
+        return res.status(429).json({ error: "Too many emails to this address. Try again later." });
       }
       const token = await issueEmailToken(row.id, null);
       const link = `${appBaseUrl()}/verify-email?token=${token}`;
       await sendHtmlEmail({
         to: email,
-        subject: "Confirm your Charcoal email",
-        html: verificationEmailHtml(name, link, "Confirm your email"),
+        subject: "Choose your Charcoal password",
+        html: verificationEmailHtml(row.name, link, "Choose your password"),
+        alreadyClaimed: true,
       });
       return res.json({ needsVerification: true });
     }
 
+    const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
     const result = await pool.query(
       "INSERT INTO users (name, email, password_hash, email_verified) VALUES ($1, $2, $3, $4) RETURNING id, name, email",
       [name, email, passwordHash, !verify]
@@ -428,12 +454,16 @@ app.post("/auth/register", authWriteLimit, async (req, res) => {
     const user = result.rows[0];
 
     if (verify) {
+      if (!claimEmailSend(user.email)) {
+        return res.status(429).json({ error: "Too many emails to this address. Try again later." });
+      }
       const token = await issueEmailToken(user.id, null);
       const link = `${appBaseUrl()}/verify-email?token=${token}`;
       await sendHtmlEmail({
         to: user.email,
-        subject: "Confirm your Charcoal email",
-        html: verificationEmailHtml(name, link, "Confirm your email"),
+        subject: "Choose your Charcoal password",
+        html: verificationEmailHtml(name, link, "Choose your password"),
+        alreadyClaimed: true,
       });
       return res.json({ needsVerification: true });
     }
@@ -574,6 +604,14 @@ app.get("/resetpassword.html", (req, res) => {
   res.redirect("/resetpassword" + query);
 });
 app.get("/resetpassword", (req, res) => sendPublicPage(res, "resetpassword.html"));
+
+app.get("/auth/confirm.html", (req, res) => {
+  const query = req.originalUrl.includes("?")
+    ? req.originalUrl.slice(req.originalUrl.indexOf("?"))
+    : "";
+  res.redirect("/auth/confirm" + query);
+});
+app.get("/auth/confirm", (req, res) => sendPublicPage(res, "confirmemail.html"));
 
 app.get("/privacy.html", (req, res) => res.redirect("/privacy"));
 app.get("/privacy", (req, res) => sendPublicPage(res, "privacy.html"));
@@ -905,18 +943,22 @@ app.post("/auth/forgot-password", authResetLimit, async (req, res) => {
     }
 
     const user = userResult.rows[0];
+    if (!claimEmailSend(user.email)) {
+      return res.json(generic);
+    }
+
     const token = crypto.randomBytes(32).toString("hex");
     const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
-
-    await pool.query("DELETE FROM password_reset_tokens WHERE user_id = $1", [user.id]);
-    await pool.query(
-      `INSERT INTO password_reset_tokens (user_id, token_hash, expires_at)
-       VALUES ($1, $2, $3)`,
-      [user.id, hashToken(token), expiresAt]
-    );
-
     const resetLink = `${appBaseUrl()}/resetpassword?token=${token}`;
+    const client = await pool.connect();
     try {
+      await client.query("BEGIN");
+      await client.query("DELETE FROM password_reset_tokens WHERE user_id = $1", [user.id]);
+      await client.query(
+        `INSERT INTO password_reset_tokens (user_id, token_hash, expires_at)
+         VALUES ($1, $2, $3)`,
+        [user.id, hashToken(token), expiresAt]
+      );
       await sendHtmlEmail({
         to: user.email,
         subject: "Reset your Charcoal password",
@@ -928,9 +970,18 @@ app.post("/auth/forgot-password", authResetLimit, async (req, res) => {
           <p>This link expires in 15 minutes.</p>
           <p>If you didn't request this, simply ignore this email.</p>
         `,
+        alreadyClaimed: true,
       });
+      await client.query("COMMIT");
     } catch (err) {
-      if (err.code !== "EMAIL_RATE_LIMIT") throw err;
+      try {
+        await client.query("ROLLBACK");
+      } catch (rollbackErr) {
+        console.error("password reset rollback failed:", rollbackErr.message);
+      }
+      throw err;
+    } finally {
+      client.release();
     }
 
     res.json(generic);
@@ -1051,22 +1102,92 @@ app.get("/verify-email", async (req, res) => {
     if (result.rows.length === 0) return res.redirect("/auth/login?verified=invalid");
 
     const row = result.rows[0];
-    if (row.pending_email) {
-      await pool.query(
-        "UPDATE users SET email = $1, email_verified = TRUE WHERE id = $2",
-        [row.pending_email, row.user_id]
-      );
-      await destroySessionsForUser(row.user_id);
-    } else {
-      await pool.query("UPDATE users SET email_verified = TRUE WHERE id = $1", [row.user_id]);
+    if (!row.pending_email) {
+      return res.redirect(`/auth/confirm?token=${token}`);
     }
+    await pool.query(
+      "UPDATE users SET email = $1, email_verified = TRUE WHERE id = $2",
+      [row.pending_email, row.user_id]
+    );
+    await destroySessionsForUser(row.user_id);
     await pool.query("DELETE FROM email_verification_tokens WHERE user_id = $1", [row.user_id]);
     await pool.query("DELETE FROM password_reset_tokens WHERE user_id = $1", [row.user_id]);
-    res.redirect(row.pending_email ? "/auth/login?verified=email" : "/auth/login?verified=1");
+    res.redirect("/auth/login?verified=email");
   } catch (err) {
     if (err.code === "23505") return res.redirect("/auth/login?verified=taken");
     console.error("GET /verify-email error:", err.message);
     res.redirect("/auth/login?verified=invalid");
+  }
+});
+
+app.get("/auth/verify-email-token", async (req, res) => {
+  try {
+    const token = req.query.token ?? "";
+    if (!isHexToken(token)) return res.json({ valid: false });
+
+    const result = await pool.query(
+      `SELECT 1 FROM email_verification_tokens
+       WHERE token_hash = $1 AND pending_email IS NULL AND expires_at > NOW()`,
+      [hashToken(token)]
+    );
+    res.json({ valid: result.rows.length > 0 });
+  } catch (err) {
+    console.error("GET /auth/verify-email-token error:", err.message);
+    res.status(500).json({ valid: false });
+  }
+});
+
+app.post("/auth/confirm-email", authWriteLimit, async (req, res) => {
+  try {
+    const token = req.body.token ?? "";
+    const name = String(req.body.name ?? "").trim();
+    const password = req.body.password ?? "";
+
+    if (!isHexToken(token) || !name || typeof password !== "string" || !password) {
+      return res.status(400).json({ error: "Name, token, and password are required" });
+    }
+    if (name.length > NAME_MAX_LENGTH) {
+      return res.status(400).json({ error: "Name is too long" });
+    }
+
+    const result = await pool.query(
+      `SELECT user_id, pending_email
+       FROM email_verification_tokens
+       WHERE token_hash = $1 AND expires_at > NOW()`,
+      [hashToken(token)]
+    );
+    const row = result.rows[0];
+    if (!row || row.pending_email) {
+      return res.status(400).json({ error: "Invalid or expired confirmation link" });
+    }
+
+    const userResult = await pool.query(
+      "SELECT email FROM users WHERE id = $1",
+      [row.user_id]
+    );
+    if (userResult.rows.length === 0) {
+      return res.status(400).json({ error: "Invalid or expired confirmation link" });
+    }
+
+    const policyError = passwordPolicyError(password, {
+      email: userResult.rows[0].email,
+      name,
+    });
+    if (policyError) {
+      return res.status(400).json({ error: policyError });
+    }
+
+    const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
+    await pool.query(
+      "UPDATE users SET name = $1, password_hash = $2, email_verified = TRUE WHERE id = $3",
+      [name, passwordHash, row.user_id]
+    );
+    await pool.query("DELETE FROM email_verification_tokens WHERE user_id = $1", [row.user_id]);
+    await pool.query("DELETE FROM password_reset_tokens WHERE user_id = $1", [row.user_id]);
+    res.json({ message: "Email confirmed" });
+  } catch (err) {
+    console.error("POST /auth/confirm-email error:", err.message);
+    res.status(500).json({ error: "Failed to confirm email" });
   }
 });
 
@@ -1102,4 +1223,4 @@ if (require.main === module) {
   start();
 }
 
-module.exports = { app, migrate, pool };
+module.exports = { app, migrate, pool, mail, claimEmailSend };

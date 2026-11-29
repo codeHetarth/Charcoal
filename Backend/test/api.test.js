@@ -18,7 +18,7 @@ const http = require("node:http");
 const crypto = require("node:crypto");
 const assert = require("node:assert/strict");
 const { describe, test, before, after } = require("node:test");
-const { app, migrate, pool } = require("../server");
+const { app, migrate, pool, mail, claimEmailSend } = require("../server");
 
 const account = {
   name: "Casey Quinn",
@@ -59,8 +59,8 @@ function sessionCookie(res, previous = "") {
   return [...parts].map(([key, value]) => `${key}=${value}`).join("; ");
 }
 
-async function request(method, path, { body, cookie } = {}) {
-  const headers = {};
+async function request(method, path, { body, cookie, headers: extraHeaders } = {}) {
+  const headers = { ...extraHeaders };
   if (body !== undefined) headers["content-type"] = "application/json";
   if (cookie) headers.cookie = cookie;
 
@@ -416,6 +416,58 @@ describe("Charcoal accounts and notes", { concurrency: false }, () => {
     assert.equal(stored.rows.length, 0);
   });
 
+  test("forgot-password leaves the current reset token in place when the message is not sent", async () => {
+    const token = crypto.randomBytes(32).toString("hex");
+    const tokenHash = hashToken(token);
+    await pool.query("DELETE FROM password_reset_tokens WHERE user_id = $1", [account.id]);
+    await pool.query(
+      `INSERT INTO password_reset_tokens (user_id, token_hash, expires_at)
+       VALUES ($1, $2, NOW() + interval '15 minutes')`,
+      [account.id, tokenHash]
+    );
+
+    const originalSend = mail.send;
+    const generic = {
+      status: 200,
+      body: { message: "If an account exists, a password reset link has been sent." },
+    };
+    process.env.RESEND_API_KEY = "test-key";
+    let sendCalls = 0;
+    mail.send = async () => {
+      sendCalls += 1;
+      throw new Error("delivery failed");
+    };
+
+    try {
+      const failedSend = await request("POST", "/auth/forgot-password", {
+        body: { email: account.email },
+      });
+      assert.equal(failedSend.status, 500);
+      assert.equal(sendCalls, 1);
+      const afterFailure = await pool.query(
+        "SELECT token_hash FROM password_reset_tokens WHERE user_id = $1",
+        [account.id]
+      );
+      assert.deepEqual(afterFailure.rows.map((row) => row.token_hash), [tokenHash]);
+
+      for (let i = 0; i < 5; i += 1) claimEmailSend(account.email);
+      const capped = await request("POST", "/auth/forgot-password", {
+        body: { email: account.email },
+      });
+      expectResult(capped, generic);
+      assert.equal(sendCalls, 1);
+      const afterCap = await pool.query(
+        "SELECT token_hash FROM password_reset_tokens WHERE user_id = $1",
+        [account.id]
+      );
+      assert.deepEqual(afterCap.rows.map((row) => row.token_hash), [tokenHash]);
+    } finally {
+      process.env.RESEND_API_KEY = "";
+      mail.send = originalSend;
+      await pool.query("DELETE FROM password_reset_tokens WHERE user_id = $1", [account.id]);
+    }
+  });
+
   test("reset-password accepts a valid token and a new password, then the old password and session stop working", async () => {
     const malformed = await request("GET", "/auth/verify-reset-token?token=nope");
     expectResult(malformed, { status: 200, body: { valid: false } });
@@ -487,5 +539,95 @@ describe("Charcoal accounts and notes", { concurrency: false }, () => {
       status: 200,
       body: { id: account.id, name: account.name, email: account.email },
     });
+  });
+
+  test("confirming an email sets the password from the confirmation form", async () => {
+    const email = testEmail();
+    const originalSend = mail.send;
+    const sent = [];
+    process.env.RESEND_API_KEY = "test-key";
+    mail.send = async (message) => {
+      sent.push(message);
+      return { id: "test" };
+    };
+
+    try {
+      const first = await request("POST", "/auth/register", {
+        body: { name: "First Owner", email, password: "Notebook-9k" },
+      });
+      expectResult(first, { status: 200, body: { needsVerification: true } });
+
+      const before = await pool.query(
+        "SELECT name, password_hash, email_verified FROM users WHERE email = $1",
+        [email]
+      );
+      const second = await request("POST", "/auth/register", {
+        body: { name: "Later Person", email, password: "Different-8k" },
+      });
+      expectResult(second, { status: 200, body: { needsVerification: true } });
+
+      const after = await pool.query(
+        "SELECT name, password_hash, email_verified FROM users WHERE email = $1",
+        [email]
+      );
+      assert.equal(after.rows[0].name, "First Owner");
+      assert.equal(after.rows[0].password_hash, before.rows[0].password_hash);
+      assert.equal(after.rows[0].email_verified, false);
+
+      const token = sent.at(-1).html.match(/token=([a-f0-9]{64})/)[1];
+      const redirect = await fetch(`${baseUrl}/verify-email?token=${token}`, { redirect: "manual" });
+      assert.equal(redirect.status, 302);
+      assert.equal(redirect.headers.get("location"), `/auth/confirm?token=${token}`);
+
+      const stillUnverified = await pool.query(
+        "SELECT email_verified FROM users WHERE email = $1",
+        [email]
+      );
+      assert.equal(stillUnverified.rows[0].email_verified, false);
+
+      const confirmed = await request("POST", "/auth/confirm-email", {
+        body: { token, name: "Mailbox Owner", password: "Chosen-Page-4" },
+      });
+      expectResult(confirmed, { status: 200, body: { message: "Email confirmed" } });
+
+      const registrationPassword = await request("POST", "/auth/login", {
+        body: { email, password: "Notebook-9k" },
+      });
+      assert.equal(registrationPassword.status, 401);
+      const laterPassword = await request("POST", "/auth/login", {
+        body: { email, password: "Different-8k" },
+      });
+      assert.equal(laterPassword.status, 401);
+      const chosenPassword = await request("POST", "/auth/login", {
+        body: { email, password: "Chosen-Page-4" },
+      });
+      assert.equal(chosenPassword.status, 200);
+      assert.equal(chosenPassword.body.name, "Mailbox Owner");
+      assert.equal(chosenPassword.body.email, email);
+    } finally {
+      process.env.RESEND_API_KEY = "";
+      mail.send = originalSend;
+    }
+  });
+
+  test("a forwarded address does not receive its own auth rate-limit bucket", async () => {
+    let limited = false;
+    let unauthorized = 0;
+
+    for (let i = 0; i < 21; i += 1) {
+      const actual = await request("POST", "/auth/login", {
+        body: { email: "nobody@example.com", password: "not-the-password" },
+        headers: { "x-forwarded-for": `198.51.100.${i + 1}` },
+      });
+      if (actual.status === 429) {
+        limited = true;
+        break;
+      }
+      assert.equal(actual.status, 401);
+      unauthorized += 1;
+    }
+
+    assert.equal(limited, true);
+    assert.ok(unauthorized < 21);
   });
 });

@@ -11,3 +11,5 @@ Backend/.env
 .DS_Store
 .vscode/
 .pptx_deps/
+
+.agents/
