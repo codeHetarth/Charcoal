@@ -208,7 +208,7 @@ app.use(
     credentials: true,
   })
 );
-app.use(express.json());
+app.use(express.json({ limit: "512kb" }));
 app.use((req, res, next) => {
   if (req.body == null || typeof req.body !== "object" || Array.isArray(req.body)) {
     req.body = {};
@@ -994,7 +994,9 @@ app.post("/auth/forgot-password", authResetLimit, async (req, res) => {
 });
 
 app.post("/auth/reset-password", async (req, res) => {
+  let client = null;
   try {
+    client = await pool.connect();
     const token = req.body.token ?? "";
     const password = req.body.password ?? "";
 
@@ -1005,29 +1007,29 @@ app.post("/auth/reset-password", async (req, res) => {
     }
 
     const tokenHash = hashToken(token);
+    await client.query("BEGIN");
 
-    // Find matching token that hasn't expired
-    const result = await pool.query(
+    const tokenResult = await client.query(
       `SELECT user_id
        FROM password_reset_tokens
        WHERE token_hash = $1
-       AND expires_at > NOW()`,
+       AND expires_at > NOW()
+       FOR UPDATE`,
       [tokenHash]
     );
 
-    if (result.rows.length === 0) {
-      return res.status(400).json({
-        error: "Invalid or expired reset link"
-      });
+    if (tokenResult.rows.length === 0) {
+      await client.query("ROLLBACK");
+      return res.status(400).json({ error: "Invalid or expired reset link" });
     }
 
-    const userId = result.rows[0].user_id;
-
-    const userResult = await pool.query(
+    const userId = tokenResult.rows[0].user_id;
+    const userResult = await client.query(
       "SELECT name, email, password_hash FROM users WHERE id = $1",
       [userId]
     );
     if (userResult.rows.length === 0) {
+      await client.query("ROLLBACK");
       return res.status(400).json({ error: "Invalid or expired reset link" });
     }
 
@@ -1037,35 +1039,44 @@ app.post("/auth/reset-password", async (req, res) => {
       name: user.name,
     });
     if (policyError) {
+      await client.query("ROLLBACK");
       return res.status(400).json({ error: policyError });
     }
 
     const reused = await bcrypt.compare(password, user.password_hash);
     if (reused) {
+      await client.query("ROLLBACK");
       return res.status(400).json({
         error: "New password must be different from your current password",
       });
     }
 
     const passwordHash = await bcrypt.hash(password, BCRYPT_ROUNDS);
-
-    await pool.query(
+    await client.query(
       "UPDATE users SET password_hash = $1, email_verified = TRUE WHERE id = $2",
       [passwordHash, userId]
     );
-    await pool.query("DELETE FROM password_reset_tokens WHERE user_id = $1", [userId]);
-    await pool.query("DELETE FROM email_verification_tokens WHERE user_id = $1", [userId]);
-    await destroySessionsForUser(userId);
+    await client.query("DELETE FROM password_reset_tokens WHERE user_id = $1", [userId]);
+    await client.query("DELETE FROM email_verification_tokens WHERE user_id = $1", [userId]);
+    await client.query("COMMIT");
 
-    res.json({
-      message: "Password reset successfully"
-    });
+    await destroySessionsForUser(userId);
+    res.json({ message: "Password reset successfully" });
 
   } catch (err) {
+    if (client) {
+      try {
+        await client.query("ROLLBACK");
+      } catch (rollbackErr) {
+        console.error("password reset rollback failed:", rollbackErr.message);
+      }
+    }
     console.error("POST /auth/reset-password error:", err.message);
     res.status(500).json({
       error: "Failed to reset password"
     });
+  } finally {
+    if (client) client.release();
   }
 });
 
@@ -1195,7 +1206,6 @@ app.post("/auth/confirm-email", authWriteLimit, async (req, res) => {
 
 function start() {
   return migrate()
-    .catch((err) => console.error("Database migration failed:", err.message))
     .then(() => {
       const server = app.listen(PORT, () => {
         console.log(`Server running at http://localhost:${PORT}`);
@@ -1216,6 +1226,11 @@ function start() {
       });
 
       return server;
+    })
+    .catch((err) => {
+      console.error("Database migration failed:", err.message);
+      process.exitCode = 1;
+      return null;
     });
 }
 

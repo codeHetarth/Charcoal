@@ -335,6 +335,14 @@ describe("Charcoal accounts and notes", { concurrency: false }, () => {
       },
     });
 
+    const maximumContent = "x".repeat(100000);
+    const maximum = await request("PUT", `/notes/${noteId}`, {
+      cookie: account.cookie,
+      body: { title: "Maximum", content: maximumContent },
+    });
+    assert.equal(maximum.status, 200);
+    assert.equal(maximum.body.content.length, 100000);
+
     const deleted = await request("DELETE", `/notes/${noteId}`, { cookie: account.cookie });
     assert.equal(deleted.status, 204);
     assert.equal(deleted.body, null);
@@ -539,6 +547,27 @@ describe("Charcoal accounts and notes", { concurrency: false }, () => {
       status: 200,
       body: { id: account.id, name: account.name, email: account.email },
     });
+
+    const parallelToken = crypto.randomBytes(32).toString("hex");
+    await pool.query(
+      `INSERT INTO password_reset_tokens (user_id, token_hash, expires_at)
+       VALUES ($1, $2, NOW() + interval '15 minutes')`,
+      [account.id, hashToken(parallelToken)]
+    );
+
+    const parallelResults = await Promise.all([
+      request("POST", "/auth/reset-password", {
+        body: { token: parallelToken, password: "Parallel-One-4" },
+      }),
+      request("POST", "/auth/reset-password", {
+        body: { token: parallelToken, password: "Parallel-Two-5" },
+      }),
+    ]);
+    assert.equal(parallelResults.filter((result) => result.status === 200).length, 1);
+    assert.equal(parallelResults.filter((result) => result.status === 400).length, 1);
+
+    const parallelUsed = await request("GET", `/auth/verify-reset-token?token=${parallelToken}`);
+    expectResult(parallelUsed, { status: 200, body: { valid: false } });
   });
 
   test("confirming an email sets the password from the confirmation form", async () => {

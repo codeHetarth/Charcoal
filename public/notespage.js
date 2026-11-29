@@ -730,9 +730,17 @@ async function loadNotes() {
 
 loadNotes();
 
-// Makes the given note the active document and (on narrow viewports) closes the drawer. //
-function openNote(activenote) {
+// Persists any pending edit before switching the active note.
+async function flushPendingSave() {
+  if (saveTimeout === null) return true;
   clearTimeout(saveTimeout);
+  saveTimeout = null;
+  return saveNoteToDB();
+}
+
+// Makes the given note the active document and (on narrow viewports) closes the drawer. //
+async function openNote(activenote) {
+  if (!(await flushPendingSave())) return;
 
   noNotesSpace.style.display = "none";
   if (textDiv) textDiv.style.display = "flex";
@@ -800,7 +808,9 @@ function showNotes(){
       li.classList.add("note-selected");
     }
 
-    li.onclick = () => openNote(note);
+    li.onclick = async () => {
+      await openNote(note);
+    };
 
     noteList.appendChild(li);
   });
@@ -815,6 +825,7 @@ function limitChars(text, maxLetters) {
 // Creates an empty note on the server and opens it in the editor. //
 async function createNewNote() {
   try {
+    if (!(await flushPendingSave())) return;
     const res = await apiFetch("/notes", {
       method: "POST",
       headers: {
@@ -868,6 +879,7 @@ async function performDelete() {
   const id = currentNoteId;
 
   try {
+    if (!(await flushPendingSave())) return;
     const res = await apiFetch(`/notes/${id}`, { method: "DELETE" });
     if (!res.ok && res.status !== 404) {
       const errBody = await res.json().catch(() => ({}));
@@ -1084,8 +1096,10 @@ textAreaMount.addEventListener("keydown", (e) => {
 // Persists the active note's title and content to the server via PUT. //
 async function saveNoteToDB() {
   const note = notes.find(n => n.id == currentNoteId);
-  if (!note) return;
+  if (!note) return true;
 
+  clearTimeout(saveTimeout);
+  saveTimeout = null;
   try {
     const res = await apiFetch(`/notes/${currentNoteId}`, {
       method: "PUT",
@@ -1099,7 +1113,9 @@ async function saveNoteToDB() {
     if (!res.ok) throw new Error("Save failed");
 
     showNotes();
+    return true;
   } catch (err) {
     console.error("Save error:", err);
+    return false;
   }
 }
