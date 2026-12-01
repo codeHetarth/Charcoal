@@ -1,5 +1,7 @@
 const path = require("path");
 require("dotenv").config({ path: path.join(__dirname, ".env") });
+// Neon writes the hosted database URLs here. Existing variables in Backend/.env win.
+require("dotenv").config({ path: path.join(__dirname, "..", ".env.local") });
 const express = require("express");
 const cors = require("cors");
 const session = require("express-session");
@@ -236,19 +238,27 @@ if (!process.env.SESSION_SECRET) {
 }
 
 // -------------------- DATABASE --------------------
-// Local Docker uses the PG* variables. Render uses Neon's DATABASE_URL.
+// Local Docker uses the PG* variables. Neon application traffic uses the pooled
+// DATABASE_URL. Schema changes use the direct DATABASE_URL_UNPOOLED string.
+function connectionOptions(connectionString, max = 10) {
+  const url = new URL(connectionString);
+  url.searchParams.delete("channel_binding");
+  const local = url.hostname === "localhost" || url.hostname === "127.0.0.1";
+  if (!local) {
+    const mode = (url.searchParams.get("sslmode") || "").toLowerCase();
+    if (!mode || mode === "require" || mode === "prefer" || mode === "verify-ca") {
+      url.searchParams.set("sslmode", "verify-full");
+    }
+  }
+  return {
+    connectionString: url.toString(),
+    max,
+  };
+}
+
 function createPool() {
   const connectionString = (process.env.DATABASE_URL || "").trim();
-  if (connectionString) {
-    const local = /@(localhost|127\.0\.0\.1)(:|\/)/.test(connectionString);
-    const url = new URL(connectionString);
-    url.searchParams.delete("channel_binding");
-    return new Pool({
-      connectionString: url.toString(),
-      ssl: local ? undefined : { rejectUnauthorized: false },
-      max: 10,
-    });
-  }
+  if (connectionString) return new Pool(connectionOptions(connectionString));
   return new Pool({
     user: process.env.PGUSER,
     host: process.env.PGHOST,
@@ -367,7 +377,10 @@ function sortGuestNotesNewestFirst(notes) {
 }
 
 async function migrate() {
-  await pool.query(`
+  const directUrl = (process.env.DATABASE_URL_UNPOOLED || "").trim();
+  const db = directUrl ? new Pool(connectionOptions(directUrl, 1)) : pool;
+  try {
+  await db.query(`
     CREATE TABLE IF NOT EXISTS users (
       id SERIAL PRIMARY KEY,
       name TEXT NOT NULL,
@@ -377,7 +390,7 @@ async function migrate() {
       email_verified BOOLEAN NOT NULL DEFAULT FALSE
     )
   `);
-  await pool.query(`
+  await db.query(`
     CREATE TABLE IF NOT EXISTS notes (
       id SERIAL PRIMARY KEY,
       title TEXT,
@@ -385,7 +398,7 @@ async function migrate() {
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE
     )
   `);
-  await pool.query(`
+  await db.query(`
     CREATE TABLE IF NOT EXISTS password_reset_tokens (
       id SERIAL PRIMARY KEY,
       user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -394,19 +407,19 @@ async function migrate() {
       created_at TIMESTAMPTZ DEFAULT NOW()
     )
   `);
-  await pool.query(`
+  await db.query(`
     CREATE TABLE IF NOT EXISTS "session" (
       sid VARCHAR PRIMARY KEY,
       sess JSON NOT NULL,
       expire TIMESTAMP(6) NOT NULL
     )
   `);
-  await pool.query(`CREATE INDEX IF NOT EXISTS "IDX_session_expire" ON "session" (expire)`);
-  await pool.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN");
-  await pool.query("UPDATE users SET email_verified = TRUE WHERE email_verified IS NULL");
-  await pool.query("ALTER TABLE users ALTER COLUMN email_verified SET DEFAULT FALSE");
-  await pool.query("ALTER TABLE users ALTER COLUMN email_verified SET NOT NULL");
-  await pool.query(`
+  await db.query(`CREATE INDEX IF NOT EXISTS "IDX_session_expire" ON "session" (expire)`);
+  await db.query("ALTER TABLE users ADD COLUMN IF NOT EXISTS email_verified BOOLEAN");
+  await db.query("UPDATE users SET email_verified = TRUE WHERE email_verified IS NULL");
+  await db.query("ALTER TABLE users ALTER COLUMN email_verified SET DEFAULT FALSE");
+  await db.query("ALTER TABLE users ALTER COLUMN email_verified SET NOT NULL");
+  await db.query(`
     CREATE TABLE IF NOT EXISTS email_verification_tokens (
       user_id INTEGER PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
       token_hash TEXT NOT NULL,
@@ -414,6 +427,9 @@ async function migrate() {
       expires_at TIMESTAMPTZ NOT NULL
     )
   `);
+  } finally {
+    if (db !== pool) await db.end();
+  }
 }
 
 async function issueEmailToken(userId, pendingEmail) {
