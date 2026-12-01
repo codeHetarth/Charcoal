@@ -131,6 +131,15 @@ body {
   text-align: justify;
 }
 
+.about-last a.contact-address,
+.about-last a.contact-address:hover,
+.about-last a.contact-address:visited {
+  color: inherit;
+  font-size: inherit;
+  font-weight: inherit;
+  text-decoration: none;
+}
+
 .about-list li {
   font-size: 20px;
 }
