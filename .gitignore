@@ -13,3 +13,5 @@ Backend/.env
 .pptx_deps/
 
 .agents/
+.neon
+.env.local

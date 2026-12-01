@@ -38945,8 +38945,14 @@ async function loadNotes() {
   }
 }
 loadNotes();
-function openNote(activenote) {
+async function flushPendingSave() {
+  if (saveTimeout === null) return true;
   clearTimeout(saveTimeout);
+  saveTimeout = null;
+  return saveNoteToDB();
+}
+async function openNote(activenote) {
+  if (!await flushPendingSave()) return;
   noNotesSpace.style.display = "none";
   if (textDiv) textDiv.style.display = "flex";
   setEditorMode(editorMode);
@@ -38997,7 +39003,9 @@ function showNotes() {
     if (note.id == currentNoteId) {
       li.classList.add("note-selected");
     }
-    li.onclick = () => openNote(note);
+    li.onclick = async () => {
+      await openNote(note);
+    };
     noteList.appendChild(li);
   });
 }
@@ -39007,6 +39015,7 @@ function limitChars(text5, maxLetters) {
 }
 async function createNewNote() {
   try {
+    if (!await flushPendingSave()) return;
     const res = await apiFetch("/notes", {
       method: "POST",
       headers: {
@@ -39046,6 +39055,7 @@ async function performDelete() {
   if (currentNoteId == null) return;
   const id2 = currentNoteId;
   try {
+    if (!await flushPendingSave()) return;
     const res = await apiFetch(`/notes/${id2}`, { method: "DELETE" });
     if (!res.ok && res.status !== 404) {
       const errBody = await res.json().catch(() => ({}));
@@ -39212,7 +39222,9 @@ textAreaMount.addEventListener("keydown", (e) => {
 }, true);
 async function saveNoteToDB() {
   const note = notes.find((n) => n.id == currentNoteId);
-  if (!note) return;
+  if (!note) return true;
+  clearTimeout(saveTimeout);
+  saveTimeout = null;
   try {
     const res = await apiFetch(`/notes/${currentNoteId}`, {
       method: "PUT",
@@ -39224,8 +39236,10 @@ async function saveNoteToDB() {
     });
     if (!res.ok) throw new Error("Save failed");
     showNotes();
+    return true;
   } catch (err) {
     console.error("Save error:", err);
+    return false;
   }
 }
 /*! Bundled license information:
