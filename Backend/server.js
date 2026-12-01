@@ -98,7 +98,9 @@ const mail = {
 };
 
 function appBaseUrl() {
-  const configured = (process.env.APP_BASE_URL || "").trim().replace(/\/$/, "");
+  const configured = (process.env.APP_BASE_URL || process.env.RENDER_EXTERNAL_URL || "")
+    .trim()
+    .replace(/\/$/, "");
   return configured || `http://localhost:${PORT}`;
 }
 
@@ -202,9 +204,21 @@ app.use((req, res, next) => {
   next();
 });
 
+function isAllowedOrigin(origin) {
+  if (!origin) return true;
+  const allowed = new Set([`http://localhost:${PORT}`, `http://127.0.0.1:${PORT}`]);
+  for (const value of [process.env.APP_BASE_URL, process.env.RENDER_EXTERNAL_URL]) {
+    const trimmed = (value || "").trim().replace(/\/$/, "");
+    if (trimmed) allowed.add(trimmed);
+  }
+  return allowed.has(origin);
+}
+
 app.use(
   cors({
-    origin: [`http://localhost:${PORT}`, `http://127.0.0.1:${PORT}`],
+    origin(origin, callback) {
+      callback(null, isAllowedOrigin(origin));
+    },
     credentials: true,
   })
 );
@@ -222,13 +236,29 @@ if (!process.env.SESSION_SECRET) {
 }
 
 // -------------------- DATABASE --------------------
-const pool = new Pool({
-  user: process.env.PGUSER,
-  host: process.env.PGHOST,
-  database: process.env.PGDATABASE,
-  password: process.env.PGPASSWORD,
-  port: Number(process.env.PGPORT) || 5432,
-});
+// Local Docker uses the PG* variables. Render uses Neon's DATABASE_URL.
+function createPool() {
+  const connectionString = (process.env.DATABASE_URL || "").trim();
+  if (connectionString) {
+    const local = /@(localhost|127\.0\.0\.1)(:|\/)/.test(connectionString);
+    const url = new URL(connectionString);
+    url.searchParams.delete("channel_binding");
+    return new Pool({
+      connectionString: url.toString(),
+      ssl: local ? undefined : { rejectUnauthorized: false },
+      max: 10,
+    });
+  }
+  return new Pool({
+    user: process.env.PGUSER,
+    host: process.env.PGHOST,
+    database: process.env.PGDATABASE,
+    password: process.env.PGPASSWORD,
+    port: Number(process.env.PGPORT) || 5432,
+  });
+}
+
+const pool = createPool();
 
 pool
   .query("SELECT 1")
@@ -248,9 +278,10 @@ const cookieBase = {
   path: "/",
 };
 
-// This process is reached directly. A client-supplied X-Forwarded-For value
-// must not choose req.ip, because register, login, and reset limits bucket on it.
-app.set("trust proxy", false);
+// Render is the only proxy in front of this process. Trust that one hop so
+// secure cookies and the rate-limit address come from Render, not from a
+// client-supplied forwarding header. Anywhere else the process is reached directly.
+app.set("trust proxy", process.env.RENDER === "true" ? 1 : false);
 
 app.use(
   session({
@@ -336,6 +367,33 @@ function sortGuestNotesNewestFirst(notes) {
 }
 
 async function migrate() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS users (
+      id SERIAL PRIMARY KEY,
+      name TEXT NOT NULL,
+      email TEXT NOT NULL UNIQUE,
+      password_hash TEXT NOT NULL,
+      created_at TIMESTAMPTZ DEFAULT NOW(),
+      email_verified BOOLEAN NOT NULL DEFAULT FALSE
+    )
+  `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS notes (
+      id SERIAL PRIMARY KEY,
+      title TEXT,
+      content TEXT,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE
+    )
+  `);
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS password_reset_tokens (
+      id SERIAL PRIMARY KEY,
+      user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      token_hash TEXT NOT NULL,
+      expires_at TIMESTAMPTZ NOT NULL,
+      created_at TIMESTAMPTZ DEFAULT NOW()
+    )
+  `);
   await pool.query(`
     CREATE TABLE IF NOT EXISTS "session" (
       sid VARCHAR PRIMARY KEY,
@@ -1207,7 +1265,7 @@ app.post("/auth/confirm-email", authWriteLimit, async (req, res) => {
 function start() {
   return migrate()
     .then(() => {
-      const server = app.listen(PORT, () => {
+      const server = app.listen(PORT, "0.0.0.0", () => {
         console.log(`Server running at http://localhost:${PORT}`);
         console.log(`   Open http://localhost:${PORT}/ (serves pages from ${publicRoot})`);
       });
