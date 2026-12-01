@@ -132,11 +132,15 @@ body {
 }
 
 .about-last a.contact-address,
-.about-last a.contact-address:hover,
 .about-last a.contact-address:visited {
   color: inherit;
   font-size: inherit;
   font-weight: inherit;
+  text-decoration: none;
+}
+
+.about-last a.contact-address:hover {
+  color: #006400;
   text-decoration: none;
 }
 

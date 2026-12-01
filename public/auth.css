@@ -59,11 +59,15 @@ body {
 }
 
 .auth-div2 a.contact-address,
-.auth-div2 a.contact-address:hover,
 .auth-div2 a.contact-address:visited {
     color: inherit;
     font-size: inherit;
     font-weight: inherit;
+    text-decoration: none;
+}
+
+.auth-div2 a.contact-address:hover {
+    color: #006400;
     text-decoration: none;
 }
 
