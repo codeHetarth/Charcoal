@@ -10,7 +10,7 @@ npm test
 
 That runs `node --test --test-concurrency=1 test/api.test.js`. The tests call the Express app on a local port. They do not start the server you use in the browser.
 
-The run sets `RESEND_API_KEY` to empty before the server loads, so email delivery is off. A new account is signed in immediately, and no message is sent. Accounts are created at `charcoal-test-<random>@example.com` and deleted at the end, including their notes, reset tokens, and sessions.
+The run turns email delivery off before the server loads. A new account is signed in immediately, and no message is sent. Accounts are created at `charcoal-test-<random>@example.com` and deleted at the end, including their notes, reset tokens, and sessions.
 
 Later cases use the account created by the successful registration:
 

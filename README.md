@@ -77,12 +77,9 @@ PGDATABASE=charcoalnotesapp
 PGPASSWORD=your_postgres_password
 PGPORT=5432
 
-RESEND_API_KEY=
 ```
 
-`RESEND_API_KEY` is required for confirmation, welcome, password-reset, email-change, and account-deletion emails. When it is set, a new account cannot sign in until the address is confirmed from the email. If the key is omitted, accounts are created and signed in immediately, and email features are skipped.
-
-`SESSION_SECRET` is required. The server exits if it is missing. Optional `APP_BASE_URL` (for example `https://notes.example.com`) is used in email links. When it is omitted, links use `http://localhost:<PORT>`.
+`SESSION_SECRET` is required. The server exits if it is missing. Optional `APP_BASE_URL` (for example `https://notes.example.com`) is the public site address. When it is omitted, the server uses `http://localhost:<PORT>`.
 
 Guest notes are stored in the session row. The cookie ends when the browser closes, and the server deletes the row within 24 hours of the last guest activity. Each guest session is limited to 50 notes and 256 KB. Signed-in notes are limited to 500 per account. A title is limited to 200 characters and a note body to 100,000 characters. A display name is limited to 100 characters.
 
@@ -175,16 +172,16 @@ Authenticated requests send the session cookie (`credentials: include`).
 
 | Method | Path | Description |
 | --- | --- | --- |
-| `POST` | `/auth/register` | Create an account. Signs in immediately when email delivery is off. Otherwise sends a confirmation link (24 hours) and leaves an unverified account's name and password unchanged |
-| `GET` | `/verify-email` | Send a new-account link to the password form, or apply a pending email change and sign out every existing session |
-| `GET` | `/auth/confirm` | Password form for a new-account confirmation link |
+| `POST` | `/auth/register` | Create an account with a username, email, and password, and sign in |
+| `GET` | `/verify-email` | Legacy confirmation link. Mail is off, so new accounts do not receive one |
+| `GET` | `/auth/confirm` | Password form for a legacy confirmation link |
 | `POST` | `/auth/confirm-email` | Set the name and password from that form and mark the email verified |
-| `POST` | `/auth/login` | Sign in. Issues a new session id. Refuses an account whose email is not confirmed |
+| `POST` | `/auth/login` | Sign in with email and password. Issues a new session id |
 | `POST` | `/auth/logout` | Sign out |
 | `GET` | `/auth/me` | Current user (`id`, `name`, `email`) |
-| `PUT` | `/auth/me` | Update name and email. Changing email requires the current password. With email delivery, the new address stays pending until confirmed and the current address is notified |
+| `PUT` | `/auth/me` | Update username and email. Changing email requires the current password and takes effect immediately |
 | `DELETE` | `/auth/me` | Delete the account, its notes, and its sessions. Requires the current password |
-| `POST` | `/auth/forgot-password` | Request a reset email. The response does not reveal whether the address exists |
+| `POST` | `/auth/forgot-password` | Password reset by email is turned off. The response says so and does not reveal whether the address exists |
 | `GET` | `/auth/verify-reset-token` | Validate a reset token |
 | `POST` | `/auth/reset-password` | Set a new password, mark the email verified, and sign out every existing session |
 

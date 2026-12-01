@@ -17,7 +17,3 @@ services:
         sync: false
       - key: APP_BASE_URL
         sync: false
-      - key: GMAIL_USER
-        sync: false
-      - key: GMAIL_APP_PASSWORD
-        sync: false
