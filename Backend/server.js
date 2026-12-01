@@ -77,7 +77,8 @@ function passwordPolicyError(password, { email = "", name = "" } = {}) {
 }
 
 function emailDeliveryEnabled() {
-  return Boolean(process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD);
+  // Mail is paused. Gmail settings on the host are ignored until a sender is available.
+  return false;
 }
 
 let gmailTransport = null;
@@ -600,7 +601,7 @@ app.post("/auth/login", authWriteLimit, async (req, res) => {
     if (!user || !passwordOk) {
       return res.status(401).json({ error: "Invalid email or password" });
     }
-    if (!user.email_verified) {
+    if (emailDeliveryEnabled() && !user.email_verified) {
       return res.status(403).json({
         error: "Confirm your email before signing in. Check your inbox for the confirmation link.",
       });
@@ -1007,13 +1008,19 @@ app.post("/auth/forgot-password", authResetLimit, async (req, res) => {
   const generic = {
     message: "If an account exists, a password reset link has been sent.",
   };
+  const mailOff = {
+    message: "Password reset by email is turned off. Sign in with the password you chose when you created the account.",
+  };
   try {
     const email = String(req.body.email ?? "").trim().toLowerCase();
 
     if (!email) {
       return res.status(400).json({ error: "Email is required" });
     }
-    if (!isValidEmail(email) || !emailDeliveryEnabled()) {
+    if (!emailDeliveryEnabled()) {
+      return res.json(mailOff);
+    }
+    if (!isValidEmail(email)) {
       return res.json(generic);
     }
 

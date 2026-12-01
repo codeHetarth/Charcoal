@@ -5,8 +5,8 @@
  * The suite uses the same PostgreSQL database as the app (Backend/.env),
  * creates accounts at charcoal-test-*@example.com, and deletes them at the end.
  *
- * Email delivery is turned off before the server loads, so registration signs
- * in immediately. The reset test stores the token an email link would carry.
+ * Email delivery is off, so registration signs in immediately. The reset test
+ * stores the token an email link would carry.
  *
  * Run from Backend/: npm test
  */
@@ -19,7 +19,7 @@ const http = require("node:http");
 const crypto = require("node:crypto");
 const assert = require("node:assert/strict");
 const { describe, test, before, after } = require("node:test");
-const { app, migrate, pool, mail, claimEmailSend } = require("../server");
+const { app, migrate, pool } = require("../server");
 
 const account = {
   name: "Casey Quinn",
@@ -255,13 +255,11 @@ describe("Charcoal accounts and notes", { concurrency: false }, () => {
     }
   });
 
-  test("login refuses an account whose email is not confirmed", async () => {
+  test("login accepts an unconfirmed account while email delivery is off", async () => {
     const input = { email: account.email, password: account.password };
     const expected = {
-      status: 403,
-      body: {
-        error: "Confirm your email before signing in. Check your inbox for the confirmation link.",
-      },
+      status: 200,
+      body: { id: account.id, name: account.name, email: account.email },
     };
 
     await pool.query("UPDATE users SET email_verified = FALSE WHERE id = $1", [account.id]);
@@ -396,7 +394,9 @@ describe("Charcoal accounts and notes", { concurrency: false }, () => {
   test("forgot-password returns one message whether or not the email exists", async () => {
     const generic = {
       status: 200,
-      body: { message: "If an account exists, a password reset link has been sent." },
+      body: {
+        message: "Password reset by email is turned off. Sign in with the password you chose when you created the account.",
+      },
     };
     const cases = [
       {
@@ -435,48 +435,23 @@ describe("Charcoal accounts and notes", { concurrency: false }, () => {
       [account.id, tokenHash]
     );
 
-    const originalSend = mail.send;
     const generic = {
       status: 200,
-      body: { message: "If an account exists, a password reset link has been sent." },
-    };
-    process.env.GMAIL_USER = "charcoal@gmail.com";
-    process.env.GMAIL_APP_PASSWORD = "test-app-password";
-    let sendCalls = 0;
-    mail.send = async () => {
-      sendCalls += 1;
-      throw new Error("delivery failed");
+      body: {
+        message: "Password reset by email is turned off. Sign in with the password you chose when you created the account.",
+      },
     };
 
-    try {
-      const failedSend = await request("POST", "/auth/forgot-password", {
-        body: { email: account.email },
-      });
-      assert.equal(failedSend.status, 500);
-      assert.equal(sendCalls, 1);
-      const afterFailure = await pool.query(
-        "SELECT token_hash FROM password_reset_tokens WHERE user_id = $1",
-        [account.id]
-      );
-      assert.deepEqual(afterFailure.rows.map((row) => row.token_hash), [tokenHash]);
-
-      for (let i = 0; i < 5; i += 1) claimEmailSend(account.email);
-      const capped = await request("POST", "/auth/forgot-password", {
-        body: { email: account.email },
-      });
-      expectResult(capped, generic);
-      assert.equal(sendCalls, 1);
-      const afterCap = await pool.query(
-        "SELECT token_hash FROM password_reset_tokens WHERE user_id = $1",
-        [account.id]
-      );
-      assert.deepEqual(afterCap.rows.map((row) => row.token_hash), [tokenHash]);
-    } finally {
-      process.env.GMAIL_USER = "";
-      process.env.GMAIL_APP_PASSWORD = "";
-      mail.send = originalSend;
-      await pool.query("DELETE FROM password_reset_tokens WHERE user_id = $1", [account.id]);
-    }
+    const closed = await request("POST", "/auth/forgot-password", {
+      body: { email: account.email },
+    });
+    expectResult(closed, generic);
+    const after = await pool.query(
+      "SELECT token_hash FROM password_reset_tokens WHERE user_id = $1",
+      [account.id]
+    );
+    assert.deepEqual(after.rows.map((row) => row.token_hash), [tokenHash]);
+    await pool.query("DELETE FROM password_reset_tokens WHERE user_id = $1", [account.id]);
   });
 
   test("reset-password accepts a valid token and a new password, then the old password and session stop working", async () => {
@@ -573,75 +548,32 @@ describe("Charcoal accounts and notes", { concurrency: false }, () => {
     expectResult(parallelUsed, { status: 200, body: { valid: false } });
   });
 
-  test("confirming an email sets the password from the confirmation form", async () => {
+  test("registration stores the chosen password and rejects a second account for that email", async () => {
     const email = testEmail();
-    const originalSend = mail.send;
-    const sent = [];
-    process.env.GMAIL_USER = "charcoal@gmail.com";
-    process.env.GMAIL_APP_PASSWORD = "test-app-password";
-    mail.send = async (message) => {
-      sent.push(message);
-      return { id: "test" };
-    };
+    const first = await request("POST", "/auth/register", {
+      body: { name: "First Owner", email, password: "Notebook-9k" },
+    });
+    assert.equal(first.status, 200);
+    assert.equal(first.body.name, "First Owner");
+    assert.equal(first.body.email, email);
 
-    try {
-      const first = await request("POST", "/auth/register", {
-        body: { name: "First Owner", email, password: "Notebook-9k" },
-      });
-      expectResult(first, { status: 200, body: { needsVerification: true } });
+    const stored = await pool.query(
+      "SELECT email_verified FROM users WHERE email = $1",
+      [email]
+    );
+    assert.equal(stored.rows[0].email_verified, true);
 
-      const before = await pool.query(
-        "SELECT name, password_hash, email_verified FROM users WHERE email = $1",
-        [email]
-      );
-      const second = await request("POST", "/auth/register", {
-        body: { name: "Later Person", email, password: "Different-8k" },
-      });
-      expectResult(second, { status: 200, body: { needsVerification: true } });
+    const second = await request("POST", "/auth/register", {
+      body: { name: "Later Person", email, password: "Different-8k" },
+    });
+    expectResult(second, { status: 409, body: { error: "Email already registered" } });
 
-      const after = await pool.query(
-        "SELECT name, password_hash, email_verified FROM users WHERE email = $1",
-        [email]
-      );
-      assert.equal(after.rows[0].name, "First Owner");
-      assert.equal(after.rows[0].password_hash, before.rows[0].password_hash);
-      assert.equal(after.rows[0].email_verified, false);
-
-      const token = sent.at(-1).html.match(/token=([a-f0-9]{64})/)[1];
-      const redirect = await fetch(`${baseUrl}/verify-email?token=${token}`, { redirect: "manual" });
-      assert.equal(redirect.status, 302);
-      assert.equal(redirect.headers.get("location"), `/auth/confirm?token=${token}`);
-
-      const stillUnverified = await pool.query(
-        "SELECT email_verified FROM users WHERE email = $1",
-        [email]
-      );
-      assert.equal(stillUnverified.rows[0].email_verified, false);
-
-      const confirmed = await request("POST", "/auth/confirm-email", {
-        body: { token, name: "Mailbox Owner", password: "Chosen-Page-4" },
-      });
-      expectResult(confirmed, { status: 200, body: { message: "Email confirmed" } });
-
-      const registrationPassword = await request("POST", "/auth/login", {
-        body: { email, password: "Notebook-9k" },
-      });
-      assert.equal(registrationPassword.status, 401);
-      const laterPassword = await request("POST", "/auth/login", {
-        body: { email, password: "Different-8k" },
-      });
-      assert.equal(laterPassword.status, 401);
-      const chosenPassword = await request("POST", "/auth/login", {
-        body: { email, password: "Chosen-Page-4" },
-      });
-      assert.equal(chosenPassword.status, 200);
-      assert.equal(chosenPassword.body.name, "Mailbox Owner");
-      assert.equal(chosenPassword.body.email, email);
-    } finally {
-      process.env.GMAIL_USER = "";
-      process.env.GMAIL_APP_PASSWORD = "";
-      mail.send = originalSend;
-    }
+    const login = await request("POST", "/auth/login", {
+      body: { email, password: "Notebook-9k" },
+    });
+    assert.equal(login.status, 200);
+    assert.equal(login.body.name, "First Owner");
+    assert.equal(login.body.email, email);
   });
 
   test("a forwarded address does not receive its own auth rate-limit bucket", async () => {

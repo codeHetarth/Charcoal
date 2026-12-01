@@ -114,12 +114,12 @@
       The information we collect may be used to:
     </p>
     <ul>
-      <li>Create and manage your user account, including updating your name and email</li>
-      <li>Confirm a new email address before it replaces the current one, and notify the current address that a change was requested</li>
+      <li>Create and manage your user account, including updating your username and email</li>
+      <li>Apply an email change immediately after you enter your current password</li>
       <li>Authenticate your login and keep you signed in</li>
       <li>Save, retrieve, update, and delete your notes</li>
       <li>Let you export a note as a markdown file on your own device (this download happens in your browser)</li>
-      <li>Send transactional emails when email delivery is configured: an address confirmation, a welcome email, a password-reset email, an email-change notice, and a confirmation after account deletion</li>
+      <li>Email delivery is turned off, so confirmation, password-reset, and account emails are not sent</li>
       <li>Limit repeated authentication, password-reset, and email attempts</li>
       <li>Maintain and improve the functionality of the application</li>
       <li>Protect the security of the application</li>
@@ -175,11 +175,8 @@
       processed by third-party service providers that operate essential parts of the application.
     </p>
     <p>
-      Charcoal uses the operator’s <b>Gmail</b> account, through Google, to send transactional emails,
-      including account-confirmation emails, welcome emails, password-reset emails, email-change notices, and account-deletion confirmation emails.
-      Information such as your name, email address, and the content necessary to send these emails may be processed by Google for this purpose.
-      Google may process data in the United States or other countries outside the EEA.
-      Where required, such transfers are subject to appropriate safeguards under applicable data protection law.
+      Charcoal does not currently send email. Account confirmation, password reset, and email-change notices are not sent.
+      Your username, email address, and password hash stay in the application database.
     </p>
     <p>
       The notes editor runs the open-source Milkdown library from scripts served by Charcoal
@@ -236,8 +233,7 @@
     </p>
     <p>
       When you delete your account from the Account page, your account record, notes, tokens, and sessions are deleted.
-      Deletion requires your current password. A confirmation email may still be sent to the
-      address on the account if that address was confirmed. Password-reset tokens are stored only until they expire (15 minutes)
+      Deletion requires your current password. No confirmation email is sent. Password-reset tokens are stored only until they expire (15 minutes)
       or are replaced by a new request. Email-confirmation tokens, including a pending email address, are stored until they expire (24 hours),
       are used, or are replaced.
     </p>

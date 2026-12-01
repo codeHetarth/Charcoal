@@ -24,15 +24,9 @@ forgotPasswordForm.addEventListener("submit", async (event) => {
     const message = document.createElement("div");
     message.className = "forgot-password-email";
     const heading = document.createElement("h1");
-    heading.textContent = "Check your email";
+    heading.textContent = "Email reset is off";
     const paragraph = document.createElement("p");
-    const address = document.createElement("strong");
-    address.textContent = email;
-    paragraph.append(
-        "If an account exists for ",
-        address,
-        ", a password reset link has been sent to your email."
-    );
+    paragraph.textContent = "Password reset by email is turned off. Sign in with the password you chose when you created the account.";
     message.append(heading, paragraph);
 
     const back = document.createElement("div");
