@@ -9,7 +9,7 @@ const PgSession = require("connect-pg-simple")(session);
 const crypto = require("crypto");
 const bcrypt = require("bcrypt");
 const { Pool } = require("pg");
-const { Resend } = require("resend");
+const nodemailer = require("nodemailer");
 
 const app = express();
 const PORT = Number(process.env.PORT) || 3000;
@@ -77,25 +77,40 @@ function passwordPolicyError(password, { email = "", name = "" } = {}) {
 }
 
 function emailDeliveryEnabled() {
-  return Boolean(process.env.RESEND_API_KEY);
+  return Boolean(process.env.GMAIL_USER && process.env.GMAIL_APP_PASSWORD);
 }
 
-let resendClient = null;
-function getResend() {
+let gmailTransport = null;
+function getGmailTransport() {
   if (!emailDeliveryEnabled()) return null;
-  if (!resendClient) resendClient = new Resend(process.env.RESEND_API_KEY);
-  return resendClient;
+  if (!gmailTransport) {
+    gmailTransport = nodemailer.createTransport({
+      host: "smtp.gmail.com",
+      port: 465,
+      secure: true,
+      auth: {
+        user: process.env.GMAIL_USER,
+        pass: process.env.GMAIL_APP_PASSWORD,
+      },
+    });
+  }
+  return gmailTransport;
 }
 
 const mail = {
   async send(payload) {
-    const client = getResend();
-    if (!client) {
+    const transport = getGmailTransport();
+    if (!transport) {
       const err = new Error("Email delivery is not configured");
       err.code = "EMAIL_DISABLED";
       throw err;
     }
-    return client.emails.send(payload);
+    return transport.sendMail({
+      from: `Charcoal <${process.env.GMAIL_USER}>`,
+      to: payload.to,
+      subject: payload.subject,
+      html: payload.html,
+    });
   },
 };
 
@@ -170,12 +185,7 @@ async function sendHtmlEmail({ to, subject, html, alreadyClaimed = false }) {
     err.code = "EMAIL_RATE_LIMIT";
     throw err;
   }
-  return mail.send({
-    from: "onboarding@resend.dev",
-    to,
-    subject,
-    html,
-  });
+  return mail.send({ to, subject, html });
 }
 
 function rateLimit(max, windowMs) {

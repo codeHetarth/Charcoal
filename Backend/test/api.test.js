@@ -11,7 +11,8 @@
  * Run from Backend/: npm test
  */
 
-process.env.RESEND_API_KEY = "";
+process.env.GMAIL_USER = "";
+process.env.GMAIL_APP_PASSWORD = "";
 process.env.NODE_ENV = "test";
 
 const http = require("node:http");
@@ -439,7 +440,8 @@ describe("Charcoal accounts and notes", { concurrency: false }, () => {
       status: 200,
       body: { message: "If an account exists, a password reset link has been sent." },
     };
-    process.env.RESEND_API_KEY = "test-key";
+    process.env.GMAIL_USER = "charcoal@gmail.com";
+    process.env.GMAIL_APP_PASSWORD = "test-app-password";
     let sendCalls = 0;
     mail.send = async () => {
       sendCalls += 1;
@@ -470,7 +472,8 @@ describe("Charcoal accounts and notes", { concurrency: false }, () => {
       );
       assert.deepEqual(afterCap.rows.map((row) => row.token_hash), [tokenHash]);
     } finally {
-      process.env.RESEND_API_KEY = "";
+      process.env.GMAIL_USER = "";
+      process.env.GMAIL_APP_PASSWORD = "";
       mail.send = originalSend;
       await pool.query("DELETE FROM password_reset_tokens WHERE user_id = $1", [account.id]);
     }
@@ -574,7 +577,8 @@ describe("Charcoal accounts and notes", { concurrency: false }, () => {
     const email = testEmail();
     const originalSend = mail.send;
     const sent = [];
-    process.env.RESEND_API_KEY = "test-key";
+    process.env.GMAIL_USER = "charcoal@gmail.com";
+    process.env.GMAIL_APP_PASSWORD = "test-app-password";
     mail.send = async (message) => {
       sent.push(message);
       return { id: "test" };
@@ -634,7 +638,8 @@ describe("Charcoal accounts and notes", { concurrency: false }, () => {
       assert.equal(chosenPassword.body.name, "Mailbox Owner");
       assert.equal(chosenPassword.body.email, email);
     } finally {
-      process.env.RESEND_API_KEY = "";
+      process.env.GMAIL_USER = "";
+      process.env.GMAIL_APP_PASSWORD = "";
       mail.send = originalSend;
     }
   });
