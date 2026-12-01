@@ -58,6 +58,15 @@ body {
     color: #006400;
 }
 
+.auth-div2 a.contact-address,
+.auth-div2 a.contact-address:hover,
+.auth-div2 a.contact-address:visited {
+    color: inherit;
+    font-size: inherit;
+    font-weight: inherit;
+    text-decoration: none;
+}
+
 /* Vertical stacking of form controls with consistent spacing. */
 .auth-section form {
     display: flex;

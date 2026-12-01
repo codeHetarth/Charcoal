@@ -32,6 +32,7 @@ forgotPasswordForm.addEventListener("submit", async (event) => {
         paragraph.append(part);
         if (index < parts.length - 1) {
             const link = document.createElement("a");
+            link.className = "contact-address";
             link.href = "mailto:" + contactAddress;
             link.textContent = contactAddress;
             paragraph.append(link);
