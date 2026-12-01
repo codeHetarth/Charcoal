@@ -76,7 +76,7 @@ Email delivery is off, so `POST /auth/forgot-password` does not store a token an
 | Input | Expected result |
 | --- | --- |
 | `POST /auth/forgot-password` with `{}` | **400** `{ "error": "Email is required" }` |
-| `POST /auth/forgot-password` with `{ "email": "nobody@example.com" }` | **200** `{ "message": "Password reset by email is turned off. Sign in with the password you chose when you created the account." }` |
+| `POST /auth/forgot-password` with `{ "email": "nobody@example.com" }` | **200** `{ "message": "Password reset by email is turned off. Email contact.charcoalnotes@gmail.com from the address on your account." }` |
 | `POST /auth/forgot-password` with `{ "email": "<registered email>" }` | **200** and the same message. `password_reset_tokens` has no row for that account. |
 | A reset token is already stored. `POST /auth/forgot-password` with `{ "email": "<registered email>" }` | **200** and the same message. The stored token hash is unchanged, and no mail is sent. |
 | `GET /auth/verify-reset-token?token=nope` | **200** `{ "valid": false }` |

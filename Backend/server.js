@@ -1009,7 +1009,7 @@ app.post("/auth/forgot-password", authResetLimit, async (req, res) => {
     message: "If an account exists, a password reset link has been sent.",
   };
   const mailOff = {
-    message: "Password reset by email is turned off. Sign in with the password you chose when you created the account.",
+    message: "Password reset by email is turned off. Email contact.charcoalnotes@gmail.com from the address on your account.",
   };
   try {
     const email = String(req.body.email ?? "").trim().toLowerCase();

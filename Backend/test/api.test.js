@@ -395,7 +395,7 @@ describe("Charcoal accounts and notes", { concurrency: false }, () => {
     const generic = {
       status: 200,
       body: {
-        message: "Password reset by email is turned off. Sign in with the password you chose when you created the account.",
+        message: "Password reset by email is turned off. Email contact.charcoalnotes@gmail.com from the address on your account.",
       },
     };
     const cases = [
@@ -438,7 +438,7 @@ describe("Charcoal accounts and notes", { concurrency: false }, () => {
     const generic = {
       status: 200,
       body: {
-        message: "Password reset by email is turned off. Sign in with the password you chose when you created the account.",
+        message: "Password reset by email is turned off. Email contact.charcoalnotes@gmail.com from the address on your account.",
       },
     };
 

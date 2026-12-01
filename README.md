@@ -179,7 +179,7 @@ Authenticated requests send the session cookie (`credentials: include`).
 | `GET` | `/auth/me` | Current user (`id`, `name`, `email`) |
 | `PUT` | `/auth/me` | Update username and email. Changing email requires the current password and takes effect immediately |
 | `DELETE` | `/auth/me` | Delete the account, its notes, and its sessions. Requires the current password |
-| `POST` | `/auth/forgot-password` | Password reset by email is turned off. The response says so and does not reveal whether the address exists |
+| `POST` | `/auth/forgot-password` | Password reset by email is turned off. The response gives the contact address and does not reveal whether the account exists |
 | `GET` | `/auth/verify-reset-token` | Validate a reset token |
 | `POST` | `/auth/reset-password` | Set a new password, mark the email verified, and sign out every existing session |
 
