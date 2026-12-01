@@ -37,7 +37,7 @@
 
   <main>
     <h1>Privacy Policy</h1>
-    <p class="last-updated"><b>Last updated: 7 November 2026</b></p>
+    <p class="last-updated"><b>Last updated: 1 December 2026</b></p>
     <p class="language-note">
       <b>
         If this Privacy Policy is translated into another language, the English version will apply
@@ -74,15 +74,13 @@
       When you use Charcoal, we may collect the following information:
     </p>
     <ul>
-      <li>Name (shown as your username in Account)</li>
-      <li>Email address, and a pending new email address while an email change is waiting to be confirmed</li>
+      <li>Username, shown in Account</li>
+      <li>Email address</li>
       <li>Password, stored in a securely hashed form (bcrypt). We never store your password as plain text.</li>
-      <li>Whether the email address has been confirmed, and the time the account was created</li>
+      <li>The time the account was created. A new account is marked confirmed without an email check</li>
       <li>Notes you create (title and markdown content), including any links or other text you type or paste</li>
-      <li>Hashed password-reset tokens and their expiry time, when you request a reset (15 minutes)</li>
-      <li>Hashed email-confirmation tokens and their expiry time (24 hours), including a pending email address when you change your email</li>
       <li>Session information necessary to keep you logged in or to hold guest notes</li>
-      <li>Your IP address, kept only in server memory, to limit repeated sign-in, registration, password-reset, and email attempts</li>
+      <li>Your IP address, kept only in server memory, to limit repeated sign-in and registration attempts</li>
     </ul>
     <p>
       If you use guest mode without creating an account, your notes are stored temporarily in a session row
@@ -91,7 +89,7 @@
       The server deletes the session row within 24 hours of the last guest activity.
     </p>
     <p>
-      If you create an account, your name, email, hashed password, confirmation status, and notes are stored in the application database.
+      If you create an account, your username, email, hashed password, and notes are stored in the application database.
       Notes are auto-saved as you edit, whether you are using the Note view or the Markdown view.
     </p>
     <p>
@@ -103,7 +101,7 @@
       We process personal data on the following legal bases under Article 6 GDPR, where applicable:
     </p>
     <ul>
-      <li><b>Performance of a contract (Art. 6(1)(b)):</b> to create and manage your account, authenticate your login, save and retrieve your notes, and provide account-related features such as password recovery and account deletion.</li>
+      <li><b>Performance of a contract (Art. 6(1)(b)):</b> to create and manage your account, authenticate your login, save and retrieve your notes, and delete the account when you ask.</li>
       <li><b>Legitimate interests (Art. 6(1)(f)):</b> to maintain, secure, and improve the application, limit repeated requests, prevent misuse, and protect users and the service.</li>
       <li><b>Consent (Art. 6(1)(a)):</b> where you explicitly agree to specific processing, such as accepting these policies during registration. You may withdraw consent at any time where processing is based on consent.</li>
       <li><b>Legal obligation (Art. 6(1)(c)):</b> where we must retain or disclose information to comply with applicable law.</li>
@@ -119,8 +117,8 @@
       <li>Authenticate your login and keep you signed in</li>
       <li>Save, retrieve, update, and delete your notes</li>
       <li>Let you export a note as a markdown file on your own device (this download happens in your browser)</li>
-      <li>Email delivery is turned off, so confirmation, password-reset, and account emails are not sent</li>
-      <li>Limit repeated authentication, password-reset, and email attempts</li>
+      <li>Charcoal does not send email. Confirmation, password reset, and account notices are not sent. You can write to the contact address yourself</li>
+      <li>Limit repeated sign-in and registration attempts</li>
       <li>Maintain and improve the functionality of the application</li>
       <li>Protect the security of the application</li>
     </ul>
@@ -149,21 +147,18 @@
 
     <h2>7. Storage of Information</h2>
     <p>
-      User account information, notes for registered users, password-reset tokens, email-confirmation tokens, and session rows (including guest notes) are stored in a PostgreSQL database connected to the application's backend server.
+      User account information, notes for registered users, and session rows (including guest notes) are stored in a PostgreSQL database. The website and that database are hosted in the EU, in Frankfurt.
     </p>
     <p>
       Passwords are not stored as plain text. They are securely hashed before being stored.
-      Password-reset and email-confirmation tokens are stored only as hashes.
-      A pending email address is stored with its confirmation token until you confirm it, it expires after 24 hours, or it is replaced.
+      While email is turned off, Charcoal does not create password-reset or email-confirmation tokens, and an email change is stored immediately.
     </p>
     <p>
-      IP addresses used to limit repeated requests, and the times of recent emails to an address, are kept in server memory only.
+      IP addresses used to limit repeated sign-in and registration attempts are kept in server memory only.
       They are not written to the database and are discarded when the time window ends or the server restarts.
     </p>
     <p>
-      Data is processed and stored on the server hosting the application.
-      If the application is deployed on infrastructure located outside the European Economic Area (EEA),
-      appropriate safeguards will be used where required by applicable data protection law.
+      The application runs on Render and the database runs on Neon. Both are in Frankfurt, inside the European Economic Area.
     </p>
 
     <h2>8. Sharing of Information</h2>
@@ -196,7 +191,7 @@
     </p>
     <p>
       Passwords are securely hashed before being stored and are never stored as plain text.
-      The session cookie cannot be read by page scripts. Sign-in, registration, and password reset are rate-limited.
+      The session cookie cannot be read by page scripts. Sign-in and registration are rate-limited.
     </p>
     <p>
       However, no online system or method of electronic transmission can guarantee complete security.
@@ -232,10 +227,8 @@
       the application's functionality or as required by applicable legal obligations.
     </p>
     <p>
-      When you delete your account from the Account page, your account record, notes, tokens, and sessions are deleted.
-      Deletion requires your current password. No confirmation email is sent. Password-reset tokens are stored only until they expire (15 minutes)
-      or are replaced by a new request. Email-confirmation tokens, including a pending email address, are stored until they expire (24 hours),
-      are used, or are replaced.
+      When you delete your account from the Account page, your account record, notes, and sessions are deleted.
+      Deletion requires your current password. No confirmation email is sent.
     </p>
     <p>
       Guest-mode notes leave the browser when you close it. Signing in replaces the guest session.
@@ -257,7 +250,7 @@
       For rules on using the service, see our <a href="terms.html">Terms of Service</a>.
     </p>
 
-    <p class="last-updated"><b>Last updated: 7 November 2026</b></p>
+    <p class="last-updated"><b>Last updated: 1 December 2026</b></p>
   </main>
 
   <footer class="legal-footer">

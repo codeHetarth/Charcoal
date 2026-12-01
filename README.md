@@ -4,17 +4,15 @@ Charcoal is a browser-based markdown note application developed as part of a uni
 
 ## Functionality
 
-Charcoal provides a guest mode to store notes temporarily. Guest notes are kept in the PostgreSQL session row for that browser. The browser drops the session cookie when it closes, signing in replaces the guest session, and the server deletes leftover guest rows within 24 hours of the last guest activity. To store notes permanently, users can register with an account (email and password) and keep their notes in the database, attached to their account.
+Charcoal provides a guest mode to store notes temporarily. Guest notes are kept in the PostgreSQL session row for that browser. The browser drops the session cookie when it closes, signing in replaces the guest session, and the server deletes leftover guest rows within 24 hours of the last guest activity. To store notes permanently, users register with a username, email, and password, then sign in with the email and password. Notes stay in the database, attached to that account.
 
-The navbar on the home page links to the About section and the Account section, where a signed-in user can view and change their details. The footer links to the Privacy Policy, Terms of Service, and Legal Notice.
+The navbar on the home page links to the About section and the Account section, where a signed-in user can view and change their username and email. The footer links to the Privacy Policy, Terms of Service, and Legal Notice. The public contact address is contact.charcoalnotes@gmail.com. Visitors write to that inbox themselves. Charcoal does not send mail.
 
 The notes editor has two views. **Note** is a [Milkdown](https://milkdown.dev/) preview with GitHub Flavored Markdown: headings, lists, tables, task lists, strikethrough, links, and fenced code blocks, with syntax highlighting inside code blocks. **Markdown** is the source of the same note. Changes to the title and the note body are saved automatically from either view. Deleting a note asks for confirmation first.
 
 The notes sidebar is used to create and select a note. On narrow viewports a drawer is used for the same actions. The notes-page navbar can delete and export the current note, and it links to the Account section. Export builds the markdown file in the browser and downloads it locally. The file is not uploaded to the server.
 
-Account features include registration, login, profile updates (name and email), logout, and account deletion. Deleting an account requires the current password and also removes that account’s notes and sessions. Passwords must be 8 to 128 characters, must not contain the account name or email, and must not be a common password. A reset password must differ from the current one.
-
-If a [Resend](https://resend.com/) API key is configured, the application sends transactional email: address confirmation, welcome, password reset, notice of an email change, and deletion confirmation. A new account cannot sign in until the person who opens the confirmation link chooses the account password. Registering that address again while it is still unverified does not replace the stored name or password. Confirmation links expire after 24 hours. Changing the email requires the current password; the new address is stored only as a pending address until that link is used, and the current address is notified. Password-reset links expire after 15 minutes and sign out every existing session. The reset token is replaced only when the message is accepted for delivery. If the key is omitted, accounts are created and signed in immediately, an email change is applied at once, and email features are skipped. 
+Account features include registration, login, profile updates (username and email), logout, and account deletion. Registration signs the person in immediately. Login uses email and password. Changing the email requires the current password and takes effect immediately. Deleting an account requires the current password and also removes that account’s notes and sessions. Passwords must be 8 to 128 characters, must not contain the username or email, and must not be a common password. There is no password-reset email and no password change on the Account page. 
 
 ## Implementation
 
@@ -23,7 +21,7 @@ The server is Node.js with Express.
 PostgreSQL stores users, notes, email and password tokens, and sessions.
 Sessions use express-session with connect-pg-simple, so the session row lives in the `session` table. The cookie is `connect.sid` (httpOnly, SameSite=Lax, and Secure when `NODE_ENV=production`).
 Passwords are stored as bcrypt hashes. Reset and confirmation tokens are stored as SHA-256 hashes.
-The server sets `X-Frame-Options`, `X-Content-Type-Options`, and `Referrer-Policy`, and it rate-limits registration, login, and password-reset requests. It does not trust `X-Forwarded-For`.
+The server sets `X-Frame-Options`, `X-Content-Type-Options`, and `Referrer-Policy`, and it rate-limits registration and login. On Render it trusts one proxy hop so the secure cookie and the rate-limit address are taken from that host. Elsewhere it does not trust `X-Forwarded-For`.
 Milkdown 7.21.3 is bundled into `public/vendor/notespage.js` and served with the notes page. After editing `public/notespage.js`, rebuild that file from `Backend/` with `npm run build:editor`.
 
 ## Project structure
@@ -46,9 +44,9 @@ Routes (older `*.html` paths redirect to these):
 - `/landingpage/home`, `/landingpage/about`, `/landingpage/account` — landing page sections
 - `/notespage` — notes editor
 - `/auth/login`, `/auth/register` — login and registration (`/auth` redirects to login)
-- `/forgotpassword`, `/resetpassword` — password reset
-- `/verify-email` — open a confirmation link from email
-- `/auth/confirm` — choose the password that activates a new account
+- `/forgotpassword` — explains that password reset by email is turned off
+- `/resetpassword` and `/verify-email` — legacy links. New accounts do not receive them
+- `/auth/confirm` — legacy form for an old confirmation link
 - `/privacy`, `/terms`, `/legal` — legal documents
 
 ## Requirements
@@ -195,11 +193,11 @@ Authenticated requests send the session cookie (`credentials: include`).
 | `PUT` | `/notes/:id` | Update a note |
 | `DELETE` | `/notes/:id` | Delete a note |
 
-Notes for signed-in users are stored in PostgreSQL. Guest notes are stored in the session row and use negative identifiers. Registration and login are limited to 20 requests per IP per 15 minutes. Password-reset requests are limited to 8 per IP per 15 minutes. Each address can be mailed at most 5 times per hour.
+Notes for signed-in users are stored in PostgreSQL. Guest notes are stored in the session row and use negative identifiers. Registration and login are limited to 20 requests per IP per 15 minutes. Password-reset requests are limited to 8 per IP per 15 minutes. No email is sent.
 
 ## Documents
 
-The application publishes three legal pages, linked from the landing-page footer and from one another. The documents describe guest sessions stored in PostgreSQL, account storage, the Note and Markdown views, auto-save, export, Resend emails (including address confirmation and email-change notices), and links in notes. The English text applies if a translation differs. Last updated: 7 November 2026.
+The application publishes three legal pages, linked from the landing-page footer and from one another. The documents describe guest sessions stored in PostgreSQL, account storage, the Note and Markdown views, auto-save, export, the contact address, the fact that Charcoal does not send email, and links in notes. The English text applies if a translation differs. Last updated: 1 December 2026. The legal notice still has placeholder lines for the street and city.
 
 ## Licence
 

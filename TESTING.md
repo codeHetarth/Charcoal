@@ -37,7 +37,7 @@ Later cases use the account created by the successful registration:
 | `GET /auth/me` with no session cookie | **401** `{ "error": "Not logged in" }` |
 | `POST /auth/login` with `{}` | **400** `{ "error": "Email and password are required" }` |
 | `POST /auth/login` with `{ "email": "<registered email>", "password": "wrong-password" }` | **401** `{ "error": "Invalid email or password" }` |
-| The registered account has `email_verified` set to false. `POST /auth/login` with `{ "email": "<registered email>", "password": "Notebook-9k" }` | **403** `{ "error": "Confirm your email before signing in. Check your inbox for the confirmation link." }`. The test then sets `email_verified` back to true. |
+| The registered account has `email_verified` set to false. `POST /auth/login` with `{ "email": "<registered email>", "password": "Notebook-9k" }` | **200** `{ "id": <account id>, "name": "Casey Quinn", "email": "<registered email>" }`. The test then sets `email_verified` back to true. |
 | `POST /auth/login` with `{ "email": "<registered email>", "password": "Notebook-9k" }` | **200** `{ "id": <account id>, "name": "Casey Quinn", "email": "<registered email>" }` |
 
 ## Notes
@@ -71,15 +71,14 @@ Guest notes use no account. The first guest request has no cookie. Later guest r
 
 ## Password reset
 
-Email delivery is off, so `POST /auth/forgot-password` does not store a token. The reset case inserts one in the same form the email link would carry: 32 random bytes as hex, saved as a SHA-256 hash, expiring in 15 minutes.
+Email delivery is off, so `POST /auth/forgot-password` does not store a token and tells the caller that reset mail is turned off. The reset case inserts a token directly: 32 random bytes as hex, saved as a SHA-256 hash, expiring in 15 minutes.
 
 | Input | Expected result |
 | --- | --- |
 | `POST /auth/forgot-password` with `{}` | **400** `{ "error": "Email is required" }` |
-| `POST /auth/forgot-password` with `{ "email": "nobody@example.com" }` | **200** `{ "message": "If an account exists, a password reset link has been sent." }` |
+| `POST /auth/forgot-password` with `{ "email": "nobody@example.com" }` | **200** `{ "message": "Password reset by email is turned off. Sign in with the password you chose when you created the account." }` |
 | `POST /auth/forgot-password` with `{ "email": "<registered email>" }` | **200** and the same message. `password_reset_tokens` has no row for that account. |
-| Delivery is forced on, a reset token is already stored, and the mail sender throws. `POST /auth/forgot-password` with `{ "email": "<registered email>" }` | **500**. The stored token hash is unchanged. |
-| That address has already been mailed five times this hour. `POST /auth/forgot-password` with the same email | **200** and the generic message. The sender is not called, and the stored token hash is unchanged. |
+| A reset token is already stored. `POST /auth/forgot-password` with `{ "email": "<registered email>" }` | **200** and the same message. The stored token hash is unchanged, and no mail is sent. |
 | `GET /auth/verify-reset-token?token=nope` | **200** `{ "valid": false }` |
 | `POST /auth/reset-password` with `{ "token": "not-a-token", "password": "Fresh-Page-4" }` | **400** `{ "error": "Token and password are required" }` |
 | `POST /auth/reset-password` with a 64-character hex token that was never stored, and password `"Fresh-Page-4"` | **400** `{ "error": "Invalid or expired reset link" }` |
@@ -91,18 +90,15 @@ Email delivery is off, so `POST /auth/forgot-password` does not store a token. T
 | `POST /auth/login` with `{ "email": "<registered email>", "password": "Notebook-9k" }` | **401** `{ "error": "Invalid email or password" }` |
 | `POST /auth/login` with `{ "email": "<registered email>", "password": "Fresh-Page-4" }` | **200** `{ "id": <account id>, "name": "Casey Quinn", "email": "<registered email>" }` |
 
-## Email confirmation
+## Registration of a second address
 
-Delivery is forced on for this case, and the mail sender records the message instead of sending it.
+Mail is off, so the chosen password is stored and the account is marked confirmed.
 
 | Input | Expected result |
 | --- | --- |
-| `POST /auth/register` with `{ "name": "First Owner", "email": "<new test email>", "password": "Notebook-9k" }` | **200** `{ "needsVerification": true }` |
-| `POST /auth/register` again with `{ "name": "Later Person", "email": "<that email>", "password": "Different-8k" }` | **200** `{ "needsVerification": true }`. The stored name and password hash stay as they were after the first request, and `email_verified` stays false. |
-| `GET /verify-email?token=<token from the latest recorded message>` | **302** to `/auth/confirm?token=<that token>`. `email_verified` stays false. |
-| `POST /auth/confirm-email` with `{ "token": "<that token>", "name": "Mailbox Owner", "password": "Chosen-Page-4" }` | **200** `{ "message": "Email confirmed" }` |
-| `POST /auth/login` with `"Notebook-9k"` or `"Different-8k"` | **401** `{ "error": "Invalid email or password" }` |
-| `POST /auth/login` with `{ "email": "<that email>", "password": "Chosen-Page-4" }` | **200** with name `"Mailbox Owner"` |
+| `POST /auth/register` with `{ "name": "First Owner", "email": "<new test email>", "password": "Notebook-9k" }` | **200** with name `"First Owner"` and that email. `email_verified` is true. |
+| `POST /auth/register` again with `{ "name": "Later Person", "email": "<that email>", "password": "Different-8k" }` | **409** `{ "error": "Email already registered" }` |
+| `POST /auth/login` with `{ "email": "<that email>", "password": "Notebook-9k" }` | **200** with name `"First Owner"` |
 
 ## Auth rate limit
 
