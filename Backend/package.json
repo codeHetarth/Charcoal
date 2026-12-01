@@ -14,9 +14,8 @@
     "connect-pg-simple": "^10.0.0",
     "cors": "^2.8.6",
     "dotenv": "^17.4.2",
-    "express": "^5.2.1",
+    "express": "^5.3.0",
     "express-session": "^1.19.0",
-    "nodemon": "^3.1.14",
     "pg": "^8.20.0",
     "resend": "^6.18.1"
   },
@@ -31,6 +30,11 @@
     "@milkdown/prose": "7.21.3",
     "@milkdown/theme-nord": "7.21.3",
     "@milkdown/utils": "7.21.3",
-    "esbuild": "0.28.2"
+    "esbuild": "0.28.2",
+    "nodemon": "^3.1.14"
+  },
+  "overrides": {
+    "minimatch": "11.0.10",
+    "brace-expansion": "5.1.2"
   }
 }
