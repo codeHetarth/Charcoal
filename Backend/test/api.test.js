@@ -123,7 +123,7 @@ async function ensureSchema() {
   await migrate();
 }
 
-describe("Charcoal accounts and notes", { concurrency: false }, () => {
+describe("Charcoalnotes accounts and notes", { concurrency: false }, () => {
   before(async () => {
     await ensureSchema();
     server = http.createServer(app);

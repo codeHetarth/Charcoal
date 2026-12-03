@@ -107,7 +107,7 @@ const mail = {
       throw err;
     }
     return transport.sendMail({
-      from: `Charcoal <${process.env.GMAIL_USER}>`,
+      from: `Charcoalnotes <${process.env.GMAIL_USER}>`,
       to: payload.to,
       subject: payload.subject,
       html: payload.html,
@@ -524,7 +524,7 @@ app.post("/auth/register", authWriteLimit, async (req, res) => {
       const link = `${appBaseUrl()}/verify-email?token=${token}`;
       await sendHtmlEmail({
         to: email,
-        subject: "Choose your Charcoal password",
+        subject: "Choose your Charcoalnotes password",
         html: verificationEmailHtml(row.name, link, "Choose your password"),
         alreadyClaimed: true,
       });
@@ -546,7 +546,7 @@ app.post("/auth/register", authWriteLimit, async (req, res) => {
       const link = `${appBaseUrl()}/verify-email?token=${token}`;
       await sendHtmlEmail({
         to: user.email,
-        subject: "Choose your Charcoal password",
+        subject: "Choose your Charcoalnotes password",
         html: verificationEmailHtml(name, link, "Choose your password"),
         alreadyClaimed: true,
       });
@@ -560,10 +560,10 @@ app.post("/auth/register", authWriteLimit, async (req, res) => {
       try {
         const emailResult = await sendHtmlEmail({
           to: user.email,
-          subject: "Welcome to Charcoal — your account is ready",
+          subject: "Welcome to Charcoalnotes — your account is ready",
           html: `
           <h2>Welcome, ${escapeHtml(user.name)}!</h2>
-          <p>Your Charcoal account (<strong>${escapeHtml(user.email)}</strong>) has been created successfully.</p>
+          <p>Your Charcoalnotes account (<strong>${escapeHtml(user.email)}</strong>) has been created successfully.</p>
         `,
         });
         console.log("Registration email sent:", emailResult);
@@ -907,14 +907,14 @@ app.put("/auth/me", async (req, res) => {
       const link = `${appBaseUrl()}/verify-email?token=${token}`;
       await sendHtmlEmail({
         to: email,
-        subject: "Confirm your new Charcoal email",
+        subject: "Confirm your new Charcoalnotes email",
         html: verificationEmailHtml(name, link, "Confirm your new email"),
       });
       try {
         await sendHtmlEmail({
           to: user.email,
-          subject: "Your Charcoal email is changing",
-          html: `<p>Hello ${escapeHtml(user.name)},</p><p>A request was made to change the email on your Charcoal account to <strong>${escapeHtml(email)}</strong>. If this was not you, reset your password.</p>`,
+          subject: "Your Charcoalnotes email is changing",
+          html: `<p>Hello ${escapeHtml(user.name)},</p><p>A request was made to change the email on your Charcoalnotes account to <strong>${escapeHtml(email)}</strong>. If this was not you, reset your password.</p>`,
         });
       } catch (err) {
         console.error("Email-change notice failed:", err.message);
@@ -969,10 +969,10 @@ app.delete("/auth/me", async (req, res) => {
       try {
         await sendHtmlEmail({
           to: user.email,
-          subject: "Your Charcoal account has been deleted",
+          subject: "Your Charcoalnotes account has been deleted",
           html: `
             <h2>Goodbye, ${escapeHtml(user.name)}!</h2>
-            <p>Your Charcoal account (<strong>${escapeHtml(user.email)}</strong>) has been deleted successfully.</p>
+            <p>Your Charcoalnotes account (<strong>${escapeHtml(user.email)}</strong>) has been deleted successfully.</p>
             <p>We're sorry to see you go.</p>
           `,
         });
@@ -1052,7 +1052,7 @@ app.post("/auth/forgot-password", authResetLimit, async (req, res) => {
       );
       await sendHtmlEmail({
         to: user.email,
-        subject: "Reset your Charcoal password",
+        subject: "Reset your Charcoalnotes password",
         html: `
           <h2>Password Reset</h2>
           <p>Hello ${escapeHtml(user.name)},</p>

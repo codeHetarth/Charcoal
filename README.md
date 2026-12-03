@@ -1,12 +1,12 @@
-# Charcoal
+# Charcoalnotes
 
-Charcoal is a browser-based markdown note application developed as part of a university web development project. Users can write notes in the editor, organise them from a sidebar, and export a note as a `.md` file.
+Charcoalnotes is a browser-based markdown note application developed as part of a university web development project. Users can write notes in the editor, organise them from a sidebar, and export a note as a `.md` file.
 
 ## Functionality
 
-Charcoal provides a guest mode to store notes temporarily. Guest notes are kept in the PostgreSQL session row for that browser. The browser drops the session cookie when it closes, signing in replaces the guest session, and the server deletes leftover guest rows within 24 hours of the last guest activity. To store notes permanently, users register with a username, email, and password, then sign in with the email and password. Notes stay in the database, attached to that account.
+Charcoalnotes provides a guest mode to store notes temporarily. Guest notes are kept in the PostgreSQL session row for that browser. The browser drops the session cookie when it closes, signing in replaces the guest session, and the server deletes leftover guest rows within 24 hours of the last guest activity. To store notes permanently, users register with a username, email, and password, then sign in with the email and password. Notes stay in the database, attached to that account.
 
-The navbar on the home page links to the About section and the Account section, where a signed-in user can view and change their username and email. The footer links to the Privacy Policy, Terms of Service, and Legal Notice. The public contact address is contact.charcoalnotes@gmail.com. Visitors write to that inbox themselves. Charcoal does not send mail.
+The navbar on the home page links to the About section and the Account section, where a signed-in user can view and change their username and email. The footer links to the Privacy Policy, Terms of Service, and Legal Notice. The public contact address is contact.charcoalnotes@gmail.com. Visitors write to that inbox themselves. Charcoalnotes does not send mail.
 
 The notes editor has two views. **Note** is a [Milkdown](https://milkdown.dev/) preview with GitHub Flavored Markdown: headings, lists, tables, task lists, strikethrough, links, and fenced code blocks, with syntax highlighting inside code blocks. **Markdown** is the source of the same note. Changes to the title and the note body are saved automatically from either view. Deleting a note asks for confirmation first.
 
@@ -197,7 +197,7 @@ Notes for signed-in users are stored in PostgreSQL. Guest notes are stored in th
 
 ## Documents
 
-The application publishes three legal pages, linked from the landing-page footer and from one another. The documents describe guest sessions stored in PostgreSQL, account storage, the Note and Markdown views, auto-save, export, the contact address, the fact that Charcoal does not send email, and links in notes. The English text applies if a translation differs. Last updated: 1 December 2026. The legal notice still has placeholder lines for the street and city.
+The application publishes three legal pages, linked from the landing-page footer and from one another. The documents describe guest sessions stored in PostgreSQL, account storage, the Note and Markdown views, auto-save, export, the contact address, the fact that Charcoalnotes does not send email, and links in notes. The English text applies if a translation differs. Last updated: 1 December 2026. The legal notice still has placeholder lines for the street and city.
 
 ## Licence
 
