@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: charcoal
+    name: charcoalnotes
     runtime: node
     plan: free
     region: frankfurt
