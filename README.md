@@ -27,7 +27,7 @@ Milkdown 7.21.3 is bundled into `public/vendor/notespage.js` and served with the
 ## Project structure
 
 ```
-Charcoal/
+Charcoalnotes/
 ├── Backend/
 │   ├── server.js          # HTTP API and static file server
 │   ├── schema.sql         # reference dump of the account tables
