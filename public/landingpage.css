@@ -33,8 +33,8 @@ body {
     width: 100%;
     z-index: 1000;
     background: #121212;
-    /* Match html 40px + section 100px + section padding 40px so the logo lines up with CREATE MD */
-    padding: 10px 180px 10px;
+    /* Same left/right edge as the hero image under Write Down */
+    padding: 10px calc(5vw + 162px) 10px;
     margin: 0;
     display: flex;
     align-items: center;
@@ -89,6 +89,10 @@ body {
   border-radius: 5px;
 }
 
+.menu li:last-child a {
+  margin-right: 0;
+}
+
 
 /* Gap for space between sections */
 .gap {
@@ -96,9 +100,11 @@ body {
   margin: 30px;
 }
 
-/* Section general settings */
+/* Section general settings.
+   Horizontal padding keeps every section on the hero image's side edges.
+   The image used to be 90% wide and centered inside 40px of padding. */
 .section {
-  padding: 40px;
+  padding: 40px calc(5% + 26px);
   margin: 100px;
 }
 
@@ -110,21 +116,21 @@ body {
 /* About page settings starts from here */
 .about-lead {
   max-width: 720px;
-  margin: 48px 48px;
+  margin: 48px 0;
   font-size: 20px;
   line-height: 1.6;
   text-align: justify;
 }
 
 .about-heading {
-  margin: 48px 48px 16px;
+  margin: 48px 0 16px;
   font-size: 22px;
 }
 
 .about-list,
 .about-last {
   max-width: 720px;
-  margin: 0 48px 48px;
+  margin: 0 0 48px;
   padding-left: 24px;
   font-size: 20px;
   line-height: 1.6;
@@ -497,9 +503,9 @@ a.optionBtns:hover {
 
 .demo-window {
   display: flex;
-  width: 90%;
+  width: 100%;
   height: 480px;
-  margin: 24px auto 0;
+  margin: 24px 0 0;
   border: 2px solid #42464b;
   border-radius: 8px;
   overflow: hidden;
@@ -761,7 +767,7 @@ div.optionBtns {
 
 /* Footer settings starts from here */
 .footer {
-padding: 40px;
+padding: 40px calc(5% + 26px);
 margin: 100px;
 display: flex;
 justify-content: space-between;
@@ -793,12 +799,14 @@ align-items: center;
     max-width: 1280px;
     margin-left: auto;
     margin-right: auto;
+    padding-left: 100px;
+    padding-right: 100px;
   }
 
-  /* Same left/right inset as the centered 1280px section (plus its 40px padding) */
+  /* 1280px column, centered, plus the 100px gutter that lines up with the hero image */
   .navbar {
-    padding-left: calc(max(40px, (100vw - 1280px) / 2) + 40px);
-    padding-right: calc(max(40px, (100vw - 1280px) / 2) + 40px);
+    padding-left: calc((100vw - 1280px) / 2 + 100px);
+    padding-right: calc((100vw - 1280px) / 2 + 100px);
   }
 }
 /* Extra-wide screens settings ends here */
@@ -812,8 +820,7 @@ align-items: center;
   }
 
   .navbar {
-    /* html 16px + section 16px + section padding 24px */
-    padding: 10px 56px;
+    padding: 10px calc(5vw + 50.4px);
     margin: 0;
   }
 
@@ -834,7 +841,7 @@ align-items: center;
 
   .section,
   .footer {
-    padding: 32px 24px;
+    padding: 32px calc(5% + 20px);
     margin: 48px 16px;
   }
 
@@ -865,17 +872,6 @@ align-items: center;
     gap: 16px;
   }
 
-  .about-lead,
-  .about-heading,
-  .about-list,
-  .about-last,
-  #accountLoggedIn,
-  #accountLoggedOut,
-  .account-personal-info,
-  .account-more {
-    margin-left: 24px;
-    margin-right: 24px;
-  }
 }
 /* Tablets / small laptops settings ends here */
 
@@ -892,7 +888,7 @@ align-items: center;
     width: auto;
     margin: 0;
     flex-wrap: wrap;
-    padding: 8px 16px;
+    padding: 8px calc(5vw + 10.4px);
     gap: 8px;
   }
 
@@ -916,12 +912,12 @@ align-items: center;
   }
 
   .section {
-    padding: 24px 16px;
+    padding: 24px calc(5% + 14.4px);
     margin: 88px 0 24px;
   }
 
   .footer {
-    padding: 24px 16px;
+    padding: 24px calc(5% + 14.4px);
     margin: 24px 0;
   }
 
@@ -1048,7 +1044,8 @@ align-items: center;
     right: 16px;
     width: auto;
     margin: 0;
-    padding: 8px 12px;
+    gap: 0;
+    padding: 8px calc(5vw + 9.2px);
   }
 
   .logo {
@@ -1071,7 +1068,7 @@ align-items: center;
   }
 
   .section {
-    padding: 16px 12px;
+    padding: 16px calc(5% + 10.8px);
     margin: 80px 0 16px;
   }
 
@@ -1128,7 +1125,7 @@ align-items: center;
   }
 
   .footer {
-    padding: 16px 12px;
+    padding: 16px calc(5% + 10.8px);
     margin: 16px 0;
   }
 
