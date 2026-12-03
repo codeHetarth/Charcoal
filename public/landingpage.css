@@ -91,6 +91,7 @@ body {
 
 .menu li:last-child a {
   margin-right: 0;
+  padding-right: 0;
 }
 
 
@@ -433,6 +434,13 @@ body {
 .section1-h1 {
   padding: 40px 0 20px;
   margin: 40px 0;
+}
+
+.home-lead {
+  max-width: 40em;
+  margin: 0 0 8px;
+  font-size: 18px;
+  line-height: 1.6;
 }
 
 .section3-div2 h2,
@@ -927,6 +935,10 @@ align-items: center;
     font-size: 28px;
   }
 
+  .home-lead {
+    font-size: 16px;
+  }
+
   .writeBtn,
   .optionBtns a,
   a.optionBtns {
@@ -1044,7 +1056,6 @@ align-items: center;
     right: 16px;
     width: auto;
     margin: 0;
-    gap: 0;
     padding: 8px calc(5vw + 9.2px);
   }
 
