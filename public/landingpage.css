@@ -429,6 +429,54 @@ body {
   margin: 40px 0;
 }
 
+.home-lead {
+  max-width: 40em;
+  margin: 0 0 8px;
+  font-size: 18px;
+  line-height: 1.6;
+}
+
+.section3-div2 h2,
+.page-title {
+  font-size: 2em;
+  font-weight: bold;
+}
+
+.faq h2 {
+  text-align: left;
+  padding: 40px 0;
+  margin: 40px 0;
+  font-size: 40px;
+}
+
+.faq h3 {
+  margin: 28px 0 8px;
+  font-size: 20px;
+}
+
+.faq p {
+  max-width: 40em;
+  font-size: 18px;
+  line-height: 1.6;
+}
+
+.faq a.contact-address,
+.faq a.contact-address:visited {
+  color: inherit;
+  text-decoration: none;
+}
+
+.faq a.contact-address:hover {
+  color: #006400;
+}
+
+.faq code {
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: #1e1e1e;
+  font-size: 0.95em;
+}
+
 /* Button settings, Write button and Login/Register button */
 .writeBtn,
 .optionBtns a,
@@ -802,7 +850,8 @@ align-items: center;
     margin: 16px;
   }
 
-  .section2-h1 {
+  .section2-h1,
+  .faq h2 {
     font-size: 32px;
     padding: 24px 0;
     margin: 24px 0;
@@ -906,7 +955,8 @@ align-items: center;
     height: auto;
   }
 
-  .section2-h1 {
+  .section2-h1,
+  .faq h2 {
     font-size: 26px;
     padding: 16px 0;
     margin: 16px 0;
@@ -1053,11 +1103,13 @@ align-items: center;
     font-size: 22px;
   }
 
-  .section2-h1 {
+  .section2-h1,
+  .faq h2 {
     font-size: 22px;
   }
 
-  .section3-div2 h1 {
+  .section3-div2 h2,
+  .page-title {
     font-size: 22px;
   }
 

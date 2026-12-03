@@ -655,6 +655,67 @@ app.get("/auth/me", async (req, res) => {
 
 // -------------------- NOTES ROUTES --------------------
 
+app.get("/robots.txt", (req, res) => {
+  const origin = appBaseUrl();
+  res.type("text/plain");
+  res.send(
+    [
+      "User-agent: *",
+      "Allow: /",
+      "Disallow: /notes",
+      "Disallow: /auth",
+      "Disallow: /forgotpassword",
+      "Disallow: /resetpassword",
+      "Disallow: /landingpage/account",
+      "",
+      `Sitemap: ${origin}/sitemap.xml`,
+      "",
+    ].join("\n")
+  );
+});
+
+app.get("/sitemap.xml", (req, res) => {
+  const origin = appBaseUrl();
+  const urls = ["/landingpage/home", "/privacy", "/terms", "/legal"];
+  const body = [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    ...urls.map((pagePath) => `  <url><loc>${escapeHtml(origin + pagePath)}</loc></url>`),
+    "</urlset>",
+    "",
+  ].join("\n");
+  res.type("application/xml");
+  res.send(body);
+});
+
+app.get("/llms.txt", (req, res) => {
+  const origin = appBaseUrl();
+  res.type("text/plain");
+  res.send(
+    [
+      "# Charcoalnotes",
+      "",
+      "> Charcoalnotes is a free browser markdown notes app. Write with headings, lists, tables, and code, save automatically, and export a .md file.",
+      "",
+      `Charcoalnotes runs at ${origin}. Guest notes stay in the browser session until it ends. An account keeps notes on the server. Export downloads a markdown file in the browser and does not upload it. Charcoalnotes does not send email.`,
+      "Contact: contact.charcoalnotes@gmail.com.",
+      "",
+      "## Public pages",
+      "",
+      `- [Home](${origin}/landingpage/home): what Charcoalnotes is, and answers to common questions`,
+      `- [About](${origin}/landingpage/about): writing, organising notes, guest mode, accounts, and export`,
+      `- [Privacy Policy](${origin}/privacy): what is stored and how to ask about it`,
+      `- [Terms of Service](${origin}/terms): rules for using the app`,
+      `- [Legal Notice](${origin}/legal): provider and contact details`,
+      "",
+      "## Private pages",
+      "",
+      "The notes editor, login, account, and password pages are private tools. They are not for indexing.",
+      "",
+    ].join("\n")
+  );
+});
+
 app.get("/", (req, res) => {
   res.redirect("/landingpage/home");
 });
@@ -666,10 +727,24 @@ app.get(["/landingpage", "/landingpage.html"], (req, res) => {
 app.get("/landingpage/:section", (req, res, next) => {
   const allowed = new Set(["home", "about", "account"]);
   if (!allowed.has(req.params.section)) return next();
+  if (req.params.section === "account") {
+    res.set("X-Robots-Tag", "noindex, nofollow");
+  }
   res.sendFile(path.resolve(__dirname, "..", "public", "landingpage.html"));
 });
 
+const NOINDEX_PAGES = new Set([
+  "notespage.html",
+  "auth.html",
+  "forgotpassword.html",
+  "resetpassword.html",
+  "confirmemail.html",
+]);
+
 function sendPublicPage(res, filename) {
+  if (NOINDEX_PAGES.has(filename)) {
+    res.set("X-Robots-Tag", "noindex, nofollow");
+  }
   res.sendFile(path.resolve(__dirname, "..", "public", filename));
 }
 
