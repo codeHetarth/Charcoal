@@ -433,11 +433,12 @@ body {
 .section1-h1 {
   padding: 40px 0 0;
   margin: 40px 0 0;
+  line-height: 2;
 }
 
 .home-lead {
   max-width: 40em;
-  margin: 2px 0 8px;
+  margin: 12px 0 52px;
   font-size: 18px;
   line-height: 1.6;
 }
@@ -508,7 +509,7 @@ a.optionBtns:hover {
   background-color: #002A00;
 }
 
-/* Keep the hero button as close to the heading as the heading's own line gap. */
+/* Match the space under the heading to the space between its lines. */
 #landingPage .writeBtn {
   margin-top: 0;
 }
