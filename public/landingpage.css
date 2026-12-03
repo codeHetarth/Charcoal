@@ -90,8 +90,7 @@ body {
 }
 
 .menu li:last-child a {
-  margin-right: 0;
-  padding-right: 0;
+  margin-right: -10px;
 }
 
 
@@ -432,13 +431,13 @@ body {
 
 /* Section 1 settings, Create MD, Write button and Picture */
 .section1-h1 {
-  padding: 40px 0 20px;
-  margin: 40px 0;
+  padding: 40px 0 0;
+  margin: 40px 0 0;
 }
 
 .home-lead {
   max-width: 40em;
-  margin: 0 0 8px;
+  margin: 2px 0 8px;
   font-size: 18px;
   line-height: 1.6;
 }
@@ -507,6 +506,11 @@ a.optionBtns {
 .optionBtns a:hover,
 a.optionBtns:hover {
   background-color: #002A00;
+}
+
+/* Keep the hero button as close to the heading as the heading's own line gap. */
+#landingPage .writeBtn {
+  margin-top: 0;
 }
 
 .demo-window {
@@ -847,6 +851,10 @@ align-items: center;
     padding: 8px;
   }
 
+  .menu li:last-child a {
+    margin-right: -8px;
+  }
+
   .section,
   .footer {
     padding: 32px calc(5% + 20px);
@@ -919,6 +927,10 @@ align-items: center;
     font-size: 14px;
   }
 
+  .menu li:last-child a {
+    margin-right: -8px;
+  }
+
   .section {
     padding: 24px calc(5% + 14.4px);
     margin: 88px 0 24px;
@@ -930,8 +942,8 @@ align-items: center;
   }
 
   .section1-h1 {
-    padding: 16px 0 8px;
-    margin: 16px 0;
+    padding: 16px 0 0;
+    margin: 16px 0 0;
     font-size: 28px;
   }
 
@@ -1077,6 +1089,10 @@ align-items: center;
     font-size: 13px;
     padding: 6px 8px;
     margin: 2px;
+  }
+
+  .menu li:last-child a {
+    margin-right: -8px;
   }
 
   .section {
