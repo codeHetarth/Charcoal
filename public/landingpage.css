@@ -511,7 +511,8 @@ a.optionBtns:hover {
 
 /* Match the space under the heading to the space between its lines. */
 #landingPage .writeBtn {
-  margin-top: 0;
+  margin-top: 20px;
+  margin-bottom: 0;
 }
 
 .demo-window {
