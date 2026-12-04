@@ -447,11 +447,11 @@ async function migrate() {
   }
 }
 
-async function issueEmailToken(userId, pendingEmail) {
+async function issueEmailToken(userId, pendingEmail, db = pool) {
   const token = crypto.randomBytes(32).toString("hex");
   const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
-  await pool.query("DELETE FROM email_verification_tokens WHERE user_id = $1", [userId]);
-  await pool.query(
+  await db.query("DELETE FROM email_verification_tokens WHERE user_id = $1", [userId]);
+  await db.query(
     `INSERT INTO email_verification_tokens (user_id, token_hash, pending_email, expires_at)
      VALUES ($1, $2, $3, $4)`,
     [userId, hashToken(token), pendingEmail, expiresAt]
@@ -932,6 +932,36 @@ app.use(express.static(publicRoot));
 
 app.route("/auth/me").put(updateAccount).patch(updateAccount);
 
+async function stageEmailChange(userId, email, name, updatesName, sendConfirmation = sendHtmlEmail) {
+  const client = await pool.connect();
+  let rollbackError;
+  try {
+    await client.query("BEGIN");
+    if (updatesName) {
+      await client.query("UPDATE users SET name = $1 WHERE id = $2", [name, userId]);
+    }
+
+    const token = await issueEmailToken(userId, email, client);
+    const link = `${appBaseUrl()}/verify-email?token=${token}`;
+    await sendConfirmation({
+      to: email,
+      subject: "Confirm your new Charcoalnotes email",
+      html: verificationEmailHtml(name, link, "Confirm your new email"),
+    });
+    await client.query("COMMIT");
+  } catch (err) {
+    try {
+      await client.query("ROLLBACK");
+    } catch (rollbackErr) {
+      rollbackError = rollbackErr;
+      console.error("Email-change rollback failed:", rollbackErr.message);
+    }
+    throw err;
+  } finally {
+    client.release(rollbackError);
+  }
+}
+
 async function updateAccount(req, res) {
   if (!req.session.userId) {
     return res.status(401).json({ error: "Not logged in" });
@@ -1009,14 +1039,7 @@ async function updateAccount(req, res) {
     }
 
     if (emailDeliveryEnabled()) {
-      if (updatesName) await pool.query("UPDATE users SET name = $1 WHERE id = $2", [name, user.id]);
-      const token = await issueEmailToken(user.id, email);
-      const link = `${appBaseUrl()}/verify-email?token=${token}`;
-      await sendHtmlEmail({
-        to: email,
-        subject: "Confirm your new Charcoalnotes email",
-        html: verificationEmailHtml(name, link, "Confirm your new email"),
-      });
+      await stageEmailChange(user.id, email, name, updatesName);
       try {
         await sendHtmlEmail({
           to: user.email,
@@ -1494,4 +1517,4 @@ if (require.main === module) {
   start();
 }
 
-module.exports = { app, migrate, pool, mail, claimEmailSend };
+module.exports = { app, migrate, pool, mail, claimEmailSend, stageEmailChange };

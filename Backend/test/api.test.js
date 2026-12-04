@@ -19,7 +19,7 @@ const http = require("node:http");
 const crypto = require("node:crypto");
 const assert = require("node:assert/strict");
 const { describe, test, before, after } = require("node:test");
-const { app, migrate, pool } = require("../server");
+const { app, migrate, pool, stageEmailChange } = require("../server");
 
 const account = {
   name: "Casey Quinn",
@@ -284,8 +284,14 @@ describe("Charcoalnotes accounts and notes", { concurrency: false }, () => {
 
     const signedIn = await request("POST", "/auth/login", { body: { email, password } });
     assert.equal(signedIn.status, 200);
+    const takenEmail = testEmail();
+    await pool.query(
+      `INSERT INTO users (name, email, password_hash)
+       SELECT 'Another Profile', $1, password_hash FROM users WHERE id = $2`,
+      [takenEmail, id]
+    );
     expectResult(await request("PATCH", "/auth/me", {
-      cookie: signedIn.cookie, body: { email: account.email, confirmation },
+      cookie: signedIn.cookie, body: { email: takenEmail, confirmation },
     }), {
       status: 409, body: { error: "Email already in use" },
     });
@@ -298,6 +304,48 @@ describe("Charcoalnotes accounts and notes", { concurrency: false }, () => {
     expectResult(await request("GET", "/auth/me", { cookie }), {
       status: 401, body: { error: "Not logged in" },
     });
+  });
+
+  test("email confirmation failure leaves the username and previous pending email unchanged", async () => {
+    const name = "Mail Profile";
+    const newName = "Updated Profile";
+    const email = testEmail();
+    const oldPendingEmail = testEmail();
+    const newPendingEmail = testEmail();
+    const { rows: [{ id }] } = await pool.query(
+      "INSERT INTO users (name, email, password_hash) VALUES ($1, $2, 'unused') RETURNING id",
+      [name, email]
+    );
+
+    const oldHash = hashToken(crypto.randomBytes(32).toString("hex"));
+    await pool.query(
+      `INSERT INTO email_verification_tokens (user_id, token_hash, pending_email, expires_at)
+       VALUES ($1, $2, $3, NOW() + interval '1 hour')`,
+      [id, oldHash, oldPendingEmail]
+    );
+    const storedProfile = () => pool.query(
+      "SELECT name, email FROM users WHERE id = $1", [id]
+    ).then(({ rows }) => rows[0]);
+    const storedToken = () => pool.query(
+      "SELECT token_hash, pending_email FROM email_verification_tokens WHERE user_id = $1",
+      [id]
+    ).then(({ rows }) => rows[0]);
+
+    const failure = new Error("Confirmation mail failed");
+    await assert.rejects(stageEmailChange(id, newPendingEmail, newName, true, async () => {
+      throw failure;
+    }), failure);
+    assert.deepEqual(await storedProfile(), { name, email });
+    assert.deepEqual(await storedToken(), { token_hash: oldHash, pending_email: oldPendingEmail });
+
+    let token;
+    await stageEmailChange(id, newPendingEmail, newName, true, async ({ to, html }) => {
+      assert.equal(to, newPendingEmail);
+      token = html.match(/\/verify-email\?token=([a-f0-9]{64})/)?.[1];
+      assert.ok(token);
+    });
+    assert.deepEqual(await storedProfile(), { name: newName, email });
+    assert.deepEqual(await storedToken(), { token_hash: hashToken(token), pending_email: newPendingEmail });
   });
 
   test("login rejects missing credentials and a wrong password", async () => {
