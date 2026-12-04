@@ -176,6 +176,17 @@ body {
   font-size: 20px;
 }
 
+#accountLoggedOut {
+  margin-top: 150px;
+}
+
+#accountLoggedOut > .optionBtns,
+#accountLoggedOut:not(.account-panel-hidden) ~ #accountBackToHome {
+  display: block;
+  width: fit-content;
+  margin-inline: auto;
+}
+
 .account-personal-info {
   margin: 20px 0;
 }
