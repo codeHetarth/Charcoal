@@ -24,6 +24,7 @@ const GUEST_MAX_NOTES = 50;
 const GUEST_MAX_BYTES = 256 * 1024;
 const GUEST_SESSION_MS = 24 * 60 * 60 * 1000;
 const ACCOUNT_SESSION_MS = 3 * 24 * 60 * 60 * 1000;
+const EMAIL_CHANGE_AUTH_MS = 15 * 60 * 1000;
 const isProduction = process.env.NODE_ENV === "production";
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const COMMON_PASSWORDS = new Set([
@@ -206,6 +207,7 @@ function rateLimit(max, windowMs) {
 
 const authWriteLimit = rateLimit(20, 15 * 60 * 1000);
 const authResetLimit = rateLimit(8, 15 * 60 * 1000);
+const authPasswordLimit = rateLimit(8, 15 * 60 * 1000);
 
 // -------------------- MIDDLEWARE --------------------
 
@@ -469,6 +471,7 @@ function verificationEmailHtml(name, link, intro) {
 async function establishLogin(req, user) {
   await regenerateSession(req);
   req.session.userId = user.id;
+  req.session.passwordAuthenticatedAt = Date.now();
   req.session.cookie.maxAge = ACCOUNT_SESSION_MS;
   await saveSession(req);
 }
@@ -927,22 +930,39 @@ app.use(express.static(publicRoot));
 
 // -------------------- Account Routes --------------------
 
-app.put("/auth/me", async (req, res) => {
+app.route("/auth/me").put(updateAccount).patch(updateAccount);
+
+async function updateAccount(req, res) {
   if (!req.session.userId) {
     return res.status(401).json({ error: "Not logged in" });
   }
 
   try {
-    const name = String(req.body.name ?? "").trim();
-    const email = String(req.body.email ?? "").trim().toLowerCase();
+    const partial = req.method === "PATCH";
+    const updatesName = !partial || Object.hasOwn(req.body, "name");
+    const updatesEmail = !partial || Object.hasOwn(req.body, "email");
+    if (partial) {
+      if (updatesName === updatesEmail) {
+        return res.status(400).json({ error: "Change either your username or your email." });
+      }
+      if (req.body.confirmation !== "MAKE CHANGES") {
+        return res.status(400).json({ error: "Type MAKE CHANGES in capital letters." });
+      }
+    }
 
-    if (!name || !email) {
+    const submittedName = String(req.body.name ?? "").trim();
+    const submittedEmail = String(req.body.email ?? "").trim().toLowerCase();
+
+    if (!partial && (!submittedName || !submittedEmail)) {
       return res.status(400).json({ error: "Name and email are required" });
     }
-    if (name.length > NAME_MAX_LENGTH) {
+    if (updatesName && (!submittedName || (partial && typeof req.body.name !== "string"))) {
+      return res.status(400).json({ error: "Username is required" });
+    }
+    if (updatesName && submittedName.length > NAME_MAX_LENGTH) {
       return res.status(400).json({ error: "Name is too long" });
     }
-    if (!isValidEmail(email)) {
+    if (updatesEmail && (!isValidEmail(submittedEmail) || (partial && typeof req.body.email !== "string"))) {
       return res.status(400).json({ error: "Please enter a valid email address" });
     }
 
@@ -955,8 +975,11 @@ app.put("/auth/me", async (req, res) => {
       return res.status(401).json({ error: "Not logged in" });
     }
     const user = current.rows[0];
+    const email = updatesEmail ? submittedEmail : user.email;
+    const name = updatesName ? submittedName : user.name;
 
     if (email === user.email) {
+      if (!updatesName) return res.json({ id: user.id, name, email });
       const result = await pool.query(
         "UPDATE users SET name = $1 WHERE id = $2 RETURNING id, name, email",
         [name, user.id]
@@ -964,13 +987,20 @@ app.put("/auth/me", async (req, res) => {
       return res.json(result.rows[0]);
     }
 
-    const currentPassword = req.body.currentPassword;
-    if (typeof currentPassword !== "string" || !currentPassword) {
-      return res.status(400).json({ error: "Current password is required to change your email" });
-    }
-    const passwordOk = await bcrypt.compare(currentPassword, user.password_hash);
-    if (!passwordOk) {
-      return res.status(403).json({ error: "Current password is incorrect" });
+    if (partial) {
+      const authenticatedAt = req.session.passwordAuthenticatedAt;
+      if (!authenticatedAt || Date.now() - authenticatedAt > EMAIL_CHANGE_AUTH_MS) {
+        return res.status(403).json({ error: "Sign out and sign back in before changing your email." });
+      }
+    } else {
+      const currentPassword = req.body.currentPassword;
+      if (typeof currentPassword !== "string" || !currentPassword) {
+        return res.status(400).json({ error: "Current password is required to change your email" });
+      }
+      const passwordOk = await bcrypt.compare(currentPassword, user.password_hash);
+      if (!passwordOk) {
+        return res.status(403).json({ error: "Current password is incorrect" });
+      }
     }
 
     const taken = await pool.query("SELECT id FROM users WHERE email = $1", [email]);
@@ -978,9 +1008,8 @@ app.put("/auth/me", async (req, res) => {
       return res.status(409).json({ error: "Email already in use" });
     }
 
-    await pool.query("UPDATE users SET name = $1 WHERE id = $2", [name, user.id]);
-
     if (emailDeliveryEnabled()) {
+      if (updatesName) await pool.query("UPDATE users SET name = $1 WHERE id = $2", [name, user.id]);
       const token = await issueEmailToken(user.id, email);
       const link = `${appBaseUrl()}/verify-email?token=${token}`;
       await sendHtmlEmail({
@@ -1000,10 +1029,20 @@ app.put("/auth/me", async (req, res) => {
       return res.json({ id: user.id, name, email: user.email, pendingEmail: email });
     }
 
-    await pool.query("UPDATE users SET email = $1 WHERE id = $2", [email, user.id]);
-    await pool.query("DELETE FROM password_reset_tokens WHERE user_id = $1", [user.id]);
+    const updated = await pool.query(
+      `WITH updated_user AS (
+        UPDATE users SET email = $1, name = COALESCE($2, name)
+        WHERE id = $3 RETURNING id, name, email
+      ), cleared_tokens AS (
+        DELETE FROM password_reset_tokens USING updated_user
+        WHERE user_id = updated_user.id
+      )
+      SELECT id, name, email FROM updated_user`,
+      [email, updatesName ? name : null, user.id]
+    );
+    if (!updated.rows.length) return res.status(401).json({ error: "Not logged in" });
     await destroySessionsForUser(user.id, req.sessionID);
-    res.json({ id: user.id, name, email });
+    res.json(updated.rows[0]);
   } catch (err) {
     if (err.code === "23505") {
       return res.status(409).json({ error: "Email already in use" });
@@ -1011,8 +1050,56 @@ app.put("/auth/me", async (req, res) => {
     if (err.code === "EMAIL_RATE_LIMIT") {
       return res.status(429).json({ error: "Too many emails to this address. Try again later." });
     }
-    console.error("PUT /auth/me error:", err.message);
+    console.error(`${req.method} /auth/me error:`, err.message);
     res.status(500).json({ error: "Failed to update account" });
+  }
+}
+
+app.post("/auth/change-password", authPasswordLimit, async (req, res) => {
+  if (!req.session.userId) {
+    return res.status(401).json({ error: "Not logged in" });
+  }
+
+  try {
+    const currentPassword = req.body.currentPassword;
+    const newPassword = req.body.newPassword;
+    if (typeof currentPassword !== "string" || !currentPassword || typeof newPassword !== "string" || !newPassword) {
+      return res.status(400).json({ error: "Current password and new password are required" });
+    }
+
+    const current = await pool.query(
+      "SELECT id, name, email, password_hash FROM users WHERE id = $1",
+      [req.session.userId]
+    );
+    if (current.rows.length === 0) {
+      req.session.destroy(() => {});
+      return res.status(401).json({ error: "Not logged in" });
+    }
+    const user = current.rows[0];
+
+    const passwordOk = await bcrypt.compare(currentPassword, user.password_hash);
+    if (!passwordOk) {
+      return res.status(403).json({ error: "Current password is incorrect" });
+    }
+
+    const policyError = passwordPolicyError(newPassword, { email: user.email, name: user.name });
+    if (policyError) {
+      return res.status(400).json({ error: policyError });
+    }
+
+    const reused = await bcrypt.compare(newPassword, user.password_hash);
+    if (reused) {
+      return res.status(400).json({ error: "New password must be different from your current password" });
+    }
+
+    const passwordHash = await bcrypt.hash(newPassword, BCRYPT_ROUNDS);
+    await pool.query("UPDATE users SET password_hash = $1 WHERE id = $2", [passwordHash, user.id]);
+    await pool.query("DELETE FROM password_reset_tokens WHERE user_id = $1", [user.id]);
+    await destroySessionsForUser(user.id, req.sessionID);
+    res.json({ message: "Password changed" });
+  } catch (err) {
+    console.error("POST /auth/change-password error:", err.message);
+    res.status(500).json({ error: "Failed to change password" });
   }
 });
 

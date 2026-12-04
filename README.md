@@ -12,7 +12,7 @@ The notes editor has two views. **Note** is a [Milkdown](https://milkdown.dev/) 
 
 The notes sidebar is used to create and select a note. On narrow viewports a drawer is used for the same actions. The notes-page navbar can delete and export the current note, and it links to the Account section. Export builds the markdown file in the browser and downloads it locally. The file is not uploaded to the server.
 
-Account features include registration, login, profile updates (username and email), logout, and account deletion. Registration signs the person in immediately. Login uses email and password. Changing the email requires the current password and takes effect immediately. Deleting an account requires the current password and also removes that account’s notes and sessions. Passwords must be 8 to 128 characters, must not contain the username or email, and must not be a common password. There is no password-reset email and no password change on the Account page. 
+Account features include registration, login, profile updates (username and email), logout, and account deletion. Registration signs the person in immediately. Login uses email and password. In Account, type `MAKE CHANGES` to confirm each username or email update. An email update also requires a sign-in within the past 15 minutes and takes effect immediately. Deleting an account requires the current password and also removes that account’s notes and sessions. Passwords must be 8 to 128 characters, must not contain the username or email, and must not be a common password. There is no password-reset email.
 
 ## Implementation
 
@@ -178,6 +178,7 @@ Authenticated requests send the session cookie (`credentials: include`).
 | `POST` | `/auth/logout` | Sign out |
 | `GET` | `/auth/me` | Current user (`id`, `name`, `email`) |
 | `PUT` | `/auth/me` | Update username and email. Changing email requires the current password and takes effect immediately |
+| `PATCH` | `/auth/me` | Update either `name` or `email` with `confirmation: "MAKE CHANGES"`. Changing email requires a recent sign-in |
 | `DELETE` | `/auth/me` | Delete the account, its notes, and its sessions. Requires the current password |
 | `POST` | `/auth/forgot-password` | Password reset by email is turned off. The response gives the contact address and does not reveal whether the account exists |
 | `GET` | `/auth/verify-reset-token` | Validate a reset token |

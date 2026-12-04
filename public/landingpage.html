@@ -407,25 +407,60 @@
       <div id="accountLoggedIn" class="account-panel-hidden">
         <h3>Personal Information</h3>
         <div class="account-personal-info">
-          <p><strong>Username :</strong></p> <!-- Username can be seen and changed -->
-          <input type="text" id="accountName" class="account-input" autocomplete="name"></input>
+          <p><label for="accountName"><strong>Username :</strong></label></p>
+          <div class="account-field">
+            <input type="text" id="accountName" class="account-input" autocomplete="name" required maxlength="100">
+            <button type="button" class="account-password-btn" id="changeNameBtn">Change</button>
+          </div>
+          <p id="accountNameNotice" class="account-field-notice" role="status"></p>
         </div>
 
         <div class="account-personal-info">
-          <p><strong>Email :</strong></p> <!-- Email can be seen and changed -->
-          <input type="text" id="accountEmail" class="account-input" autocomplete="email" 
-                required
+          <p><label for="accountEmail"><strong>Email :</strong></label></p>
+          <div class="account-field">
+            <input type="text" id="accountEmail" class="account-input" autocomplete="email"
+                required maxlength="254"
                 pattern="^[^\s@]+@[^\s@]+\.[^\s@]{2,}$"
-                title="Enter a valid email address, e.g. name@example.com"></input>
+                title="Enter a valid email address, e.g. name@example.com">
+            <button type="button" class="account-password-btn" id="changeEmailBtn">Change</button>
+          </div>
+          <p id="accountEmailNotice" class="account-field-notice" role="status"></p>
         </div>
+
+        <dialog id="accProfileModal" class="acc-delete-modal-dialog" aria-labelledby="accProfilePrompt">
+          <form id="accProfileForm">
+            <label id="accProfilePrompt" for="accProfileConfirmation">Type <strong>MAKE CHANGES</strong> to save the <span id="accProfileFieldLabel">username</span></label>
+            <input type="text" id="accProfileConfirmation" class="account-delete-input" autocomplete="off" autocapitalize="characters" spellcheck="false" autofocus>
+            <p id="accProfileError" class="save-error hidden" role="alert"></p>
+            <div class="acc-delete-modal-actions">
+              <button type="button" class="acc-delete-modal-btn acc-delete-modal-cancel" id="accProfileCancelBtn">Cancel</button>
+              <button type="submit" class="acc-delete-modal-btn acc-password-modal-confirm" id="accProfileConfirmBtn" disabled>Confirm</button>
+            </div>
+          </form>
+        </dialog>
 
         <div class="account-personal-info">
-          <p><strong>Current password :</strong></p>
-          <input type="password" id="accountCurrentPassword" class="account-input" autocomplete="current-password" placeholder="Required only to change your email">
+          <p><strong>Password :</strong></p>
+          <div class="account-field">
+            <span class="account-input" aria-hidden="true">*  *  *  *  *  *  *  *</span>
+            <button type="button" class="account-password-btn" id="changePasswordBtn">Change</button>
+          </div>
+          <div id="accPasswordModal" class="acc-delete-modal hidden" role="dialog" aria-modal="true" aria-labelledby="accPasswordModalTitle">
+            <div class="acc-delete-modal-dialog">
+              <h2 class="acc-delete-modal-title" id="accPasswordModalTitle">Change Password</h2>
+              <input type="password" id="accountPasswordCurrent" class="account-delete-input" autocomplete="current-password" placeholder="Current password">
+              <input type="password" id="accountPasswordNew" class="account-delete-input" autocomplete="new-password" minlength="8" maxlength="128" placeholder="New password">
+              <input type="password" id="accountPasswordConfirm" class="account-delete-input" autocomplete="new-password" minlength="8" maxlength="128" placeholder="Confirm new password">
+              <p class="acc-delete-modal-text" id="accPasswordNameHint">Type your username to save the new password.</p>
+              <input type="text" id="accountPasswordName" class="account-delete-input" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="USERNAME">
+              <p id="passwordError" class="save-error hidden"></p>
+              <div class="acc-delete-modal-actions">
+                <button type="button" class="acc-delete-modal-btn acc-delete-modal-cancel" id="accPasswordCancelBtn">Cancel</button>
+                <button type="button" class="acc-delete-modal-btn acc-password-modal-confirm" id="accPasswordConfirmBtn">Confirm</button>
+              </div>
+            </div>
+          </div>
         </div>
-
-        <p id="saveError" class="save-error hidden"></p> <!-- Error message for saving changes -->
-        <button id="saveBtn" class="save-btn">Save Changes</button> <!-- Button to save changes -->
 
         <div id="saveModal" class="save-modal"> <!-- Modal to show the success message for saving changes -->
           <div class="save-modal-dialog">
@@ -498,6 +533,7 @@
     </div>   
   </footer>
 
+  <script src="password-policy.js"></script>
   <script src="landingpage.js"></script>
 </body>
 </html>

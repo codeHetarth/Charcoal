@@ -190,6 +190,60 @@ body {
   border: 1px solid;
   border-radius: 6px;
 }
+
+.account-field {
+  display: flex;
+  align-items: stretch;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 480px;
+  min-height: 40px;
+  margin: 10px 25px;
+  overflow: hidden;
+  background-color: #fff;
+  border: 1px solid;
+  border-radius: 6px;
+}
+
+.account-field .account-input {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
+  max-width: none;
+  margin: 0;
+  border: none;
+  border-radius: 0;
+  color: #000;
+  background-color: transparent;
+}
+
+.account-field-notice {
+  margin-inline: 25px;
+  color: #ffce80;
+  font-size: 15px;
+}
+
+.account-password-btn {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: center;
+  margin: 0 0 0 auto;
+  padding: 0 14px;
+  border: none;
+  border-radius: 0;
+  appearance: none;
+  color: #3a3a3a;
+  background-color: #d3d3d3;
+  font-size: 14px;
+  font-family: inherit;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.account-password-btn:hover {
+  background-color: #c4c4c4;
+}
 .save-error {
   color: #c0392b;
   margin: 10px 25px;
@@ -415,7 +469,7 @@ body {
   background: #42464b;
 }
 
-.acc-delete-modal-cancel:hover {
+.acc-delete-modal-cancel:enabled:hover {
   background: #52565b;
 }
 
@@ -426,6 +480,46 @@ body {
 
 .acc-delete-modal-confirm:hover {
   background: #e74c3c;
+}
+
+#accProfileModal {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+  box-sizing: border-box;
+  color: inherit;
+}
+
+#accProfileModal::backdrop {
+  background: #00000099;
+}
+
+#accProfilePrompt {
+  font-size: 16px;
+}
+
+#accProfileModal .account-delete-input {
+  margin: 20px 0 10px;
+}
+
+#accPasswordModal .account-delete-input {
+  margin: 10px 0;
+  box-sizing: border-box;
+}
+
+#accProfileModal button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.acc-password-modal-confirm {
+  color: #fff;
+  background: #006400;
+}
+
+.acc-password-modal-confirm:enabled:hover {
+  background: #002a00;
 }
 /* Account page settings ends here */
 
@@ -1040,14 +1134,18 @@ align-items: center;
     font-size: 18px;
   }
 
-  .account-input {
+  .account-field {
     max-width: 100%;
     margin-left: 0;
     margin-right: 0;
   }
 
+  .account-field-notice {
+    margin-inline: 0;
+  }
+
   .account-personal-info {
-    width: calc(100% - 200px);
+    width: 100%;
   }
 
   .acc-logout-modal-actions,
@@ -1134,7 +1232,7 @@ align-items: center;
   }
 
   .account-personal-info {
-    width: calc(100% - 150px);
+    width: 100%;
   }
 
   .acc-logout-modal-dialog,
@@ -1142,6 +1240,11 @@ align-items: center;
   .save-modal-dialog {
     width: calc(100% - 200px);
     padding: 16px;
+  }
+
+  #accProfileModal,
+  #accPasswordModal .acc-delete-modal-dialog {
+    width: min(400px, calc(100% - 32px));
   }
 
   .acc-logout-modal-actions,

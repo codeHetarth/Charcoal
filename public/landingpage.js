@@ -19,18 +19,37 @@ const accountLoggedOut = document.getElementById("accountLoggedOut");
 const accountLoggedIn = document.getElementById("accountLoggedIn");
 const accountName = document.getElementById("accountName");
 const accountEmail = document.getElementById("accountEmail");
-const accountCurrentPassword = document.getElementById("accountCurrentPassword");
+const accountNameNotice = document.getElementById("accountNameNotice");
+const accountEmailNotice = document.getElementById("accountEmailNotice");
+const profileModal = document.getElementById("accProfileModal");
+const profileForm = document.getElementById("accProfileForm");
+const profileConfirmation = document.getElementById("accProfileConfirmation");
+const profileConfirmBtn = document.getElementById("accProfileConfirmBtn");
+const profileCancelBtn = document.getElementById("accProfileCancelBtn");
+const profileError = document.getElementById("accProfileError");
+const profileConfirmationPhrase = "MAKE CHANGES";
+let pendingProfileChange;
+let profileChangeInFlight = false;
+const accountPasswordCurrent = document.getElementById("accountPasswordCurrent");
+const accountPasswordNew = document.getElementById("accountPasswordNew");
+const accountPasswordConfirm = document.getElementById("accountPasswordConfirm");
+const accountPasswordName = document.getElementById("accountPasswordName");
+const changePasswordBtn = document.getElementById("changePasswordBtn");
+const accPasswordModal = document.getElementById("accPasswordModal");
+const accPasswordConfirmBtn = document.getElementById("accPasswordConfirmBtn");
+const accPasswordCancelBtn = document.getElementById("accPasswordCancelBtn");
+const accPasswordNameHint = document.getElementById("accPasswordNameHint");
+const passwordError = document.getElementById("passwordError");
 let accountEmailOnFile = "";
+let accountNameOnFile = "";
 const accLogoutBtn = document.getElementById("accLogoutBtn");
 const accLogoutModal = document.getElementById("accLogoutModal");
 const accLogoutConfirmBtn = document.getElementById("accLogoutConfirmBtn");
 const accLogoutCancelBtn = document.getElementById("accLogoutCancelBtn");
 
-// Elements associated with persisting profile amendments and reporting validation errors.
-const saveBtn = document.getElementById("saveBtn");
+// Confirmation shown after an account change.
 const saveModal = document.getElementById("saveModal");
 const okBtn = document.getElementById("okBtn");
-const saveError = document.getElementById("saveError");
 
 // Elements associated with the account-deletion confirmation dialogue.
 const accDeleteBtn = document.getElementById("accDeleteBtn");
@@ -93,6 +112,7 @@ function showPageFromPath() {
   const parts = window.location.pathname.split("/").filter(Boolean);
   const section = parts[0] === "landingpage" ? (parts[1] || "home") : "home";
   const page = pathToPage[section] || landingPage;
+  if (page !== accountPage && profileModal.open) profileModal.close();
   allSections.forEach((item) => item.classList.add("section-hidden"));
   page.classList.remove("section-hidden");
   if (page === accountPage) loadAccountDetails();
@@ -139,6 +159,8 @@ contactLink.addEventListener("click", (event) => showPage(event, aboutPage, land
 async function loadAccountDetails() {
   if (!accountLoggedOut || !accountLoggedIn) return;
 
+  accountNameNotice.textContent = "";
+  accountEmailNotice.textContent = "";
   try {
     const res = await fetch("/auth/me", { credentials: "include" });
     if (!res.ok) {
@@ -152,6 +174,7 @@ async function loadAccountDetails() {
     if (accountName) accountName.value = user.name;
     if (accountEmail) accountEmail.value = user.email;
     accountEmailOnFile = user.email || "";
+    accountNameOnFile = user.name || "";
     accountLoggedOut.classList.add("account-panel-hidden");
     accountLoggedIn.classList.remove("account-panel-hidden");
   } catch {
@@ -159,6 +182,102 @@ async function loadAccountDetails() {
     accountLoggedOut.classList.remove("account-panel-hidden");
     accountLoggedIn.classList.add("account-panel-hidden");
   }
+}
+
+function promptProfileChange(key, field, savedValue, notice) {
+  if (profileChangeInFlight || profileModal.open) return;
+
+  const value = field.value.trim();
+  field.value = value;
+  const isEmail = key === "email";
+  const fieldLabel = isEmail ? "email" : "username";
+  const normalized = isEmail ? value.toLowerCase() : value;
+  notice.textContent = "";
+  if (!field.reportValidity()) return;
+  if (normalized === (isEmail ? savedValue.toLowerCase() : savedValue)) {
+    notice.textContent = `Enter a new ${fieldLabel}, then click Change.`;
+    return;
+  }
+
+  pendingProfileChange = { key, value: normalized, field };
+  document.getElementById("accProfileFieldLabel").textContent = fieldLabel;
+  profileForm.reset();
+  profileError.textContent = "";
+  profileError.classList.add("hidden");
+  profileConfirmBtn.disabled = true;
+  profileModal.showModal();
+}
+
+document.getElementById("changeNameBtn").addEventListener("click", () => {
+  promptProfileChange("name", accountName, accountNameOnFile, accountNameNotice);
+});
+document.getElementById("changeEmailBtn").addEventListener("click", () => {
+  promptProfileChange("email", accountEmail, accountEmailOnFile, accountEmailNotice);
+});
+accountName.addEventListener("input", () => {
+  accountNameNotice.textContent = "";
+});
+accountEmail.addEventListener("input", () => {
+  accountEmailNotice.textContent = "";
+});
+profileConfirmation.addEventListener("input", () => {
+  profileConfirmBtn.disabled = profileConfirmation.value !== profileConfirmationPhrase;
+});
+profileCancelBtn.addEventListener("click", () => profileModal.close());
+profileModal.addEventListener("cancel", (event) => {
+  if (profileChangeInFlight) event.preventDefault();
+});
+
+profileForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (!profileModal.open || profileChangeInFlight ||
+      profileConfirmation.value !== profileConfirmationPhrase) return;
+
+  const { key, value, field } = pendingProfileChange;
+  profileChangeInFlight = true;
+  profileConfirmBtn.disabled = true;
+  profileCancelBtn.disabled = true;
+  profileConfirmation.readOnly = true;
+  profileError.classList.add("hidden");
+
+  try {
+    const res = await fetch("/auth/me", {
+      method: "PATCH",
+      credentials: "include",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ [key]: value, confirmation: profileConfirmation.value }),
+    });
+    const user = await res.json();
+    if (!res.ok) {
+      profileError.textContent = user.error || "Failed to save changes.";
+      profileError.classList.remove("hidden");
+      return;
+    }
+
+    field.value = user[key];
+    if (key === "name") accountNameOnFile = user.name;
+    if (key === "email") accountEmailOnFile = user.email;
+
+    profileModal.close();
+    if (!accountPage.classList.contains("section-hidden")) {
+      showAccountSaveMessage(user.pendingEmail
+        ? `Check ${user.pendingEmail} to confirm your new email. Until then, sign in with ${user.email}.`
+        : key === "name" ? "Your username has been changed." : "Your email has been changed.");
+    }
+  } catch {
+    profileError.textContent = "Could not save your changes. Please try again.";
+    profileError.classList.remove("hidden");
+  } finally {
+    profileChangeInFlight = false;
+    profileConfirmation.readOnly = false;
+    profileCancelBtn.disabled = false;
+    profileConfirmBtn.disabled = profileConfirmation.value !== profileConfirmationPhrase;
+  }
+});
+
+function showAccountSaveMessage(message) {
+  document.getElementById("saveModalText").textContent = message;
+  saveModal.style.display = "flex";
 }
 
 // Reveals the logout confirmation dialogue. //
@@ -204,101 +323,136 @@ document.addEventListener("keydown", (e) => {
   }
 });
 
-/**
- * Validates the submitted name and email, issues a PUT request to persist
- * the amendments, and, upon success, presents a confirmation dialogue.
- */
-async function saveAccountChanges() {
-  // Discard any previously displayed validation message.
-  if (saveError) {
-    saveError.classList.add("hidden");
-    saveError.textContent = "";
+function showPasswordError(message) {
+  if (!passwordError) return;
+  passwordError.textContent = message;
+  passwordError.classList.remove("hidden");
+}
+
+function clearPasswordForm() {
+  if (accountPasswordCurrent) accountPasswordCurrent.value = "";
+  if (accountPasswordNew) accountPasswordNew.value = "";
+  if (accountPasswordConfirm) accountPasswordConfirm.value = "";
+  if (accountPasswordName) accountPasswordName.value = "";
+  if (passwordError) {
+    passwordError.textContent = "";
+    passwordError.classList.add("hidden");
+  }
+}
+
+function expectedPasswordName() {
+  return (accountNameOnFile || (accountName ? accountName.value : "")).trim().toUpperCase();
+}
+
+function showAccPasswordModal() {
+  clearPasswordForm();
+  const expected = expectedPasswordName();
+  if (accPasswordNameHint) {
+    accPasswordNameHint.textContent = expected
+      ? `Type ${expected} to save the changes.`
+      : "Type your username to save the changes.";
+  }
+  if (accountPasswordName) accountPasswordName.placeholder = expected || "USERNAME";
+  accPasswordModal.classList.remove("hidden");
+  if (accountPasswordCurrent) accountPasswordCurrent.focus();
+}
+
+function hideAccPasswordModal() {
+  accPasswordModal.classList.add("hidden");
+  clearPasswordForm();
+}
+
+if (changePasswordBtn) changePasswordBtn.addEventListener("click", showAccPasswordModal);
+if (accPasswordCancelBtn) accPasswordCancelBtn.addEventListener("click", hideAccPasswordModal);
+
+if (accPasswordModal) {
+  accPasswordModal.addEventListener("click", (event) => {
+    if (event.target === accPasswordModal) hideAccPasswordModal();
+  });
+}
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && accPasswordModal && !accPasswordModal.classList.contains("hidden")) {
+    hideAccPasswordModal();
+  }
+});
+
+let passwordChangeInFlight = false;
+
+async function changeAccountPassword() {
+  if (passwordChangeInFlight) return;
+  if (passwordError) {
+    passwordError.classList.add("hidden");
+    passwordError.textContent = "";
   }
 
-  const name = accountName ? accountName.value.trim() : "";
-  const email = accountEmail ? accountEmail.value.trim() : "";
-  const emailChanged = email !== accountEmailOnFile;
-  const currentPassword = accountCurrentPassword ? accountCurrentPassword.value : "";
-  const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+  const currentPassword = accountPasswordCurrent ? accountPasswordCurrent.value : "";
+  const newPassword = accountPasswordNew ? accountPasswordNew.value : "";
+  const confirmPassword = accountPasswordConfirm ? accountPasswordConfirm.value : "";
+  const typedName = accountPasswordName ? accountPasswordName.value.trim() : "";
+  const expectedName = expectedPasswordName();
 
-  // Both identifiers are mandatory prior to any network request.
-  if (!name || !email) {
-    if (saveError) {
-      saveError.textContent = "Username and email are required.";
-      saveError.classList.remove("hidden");
-    }
+  if (!currentPassword || !newPassword || !confirmPassword) {
+    showPasswordError("Enter your current password, a new password, and the confirmation.");
+    return;
+  }
+  if (newPassword !== confirmPassword) {
+    showPasswordError("New password and confirmation do not match.");
     return;
   }
 
-  if (!emailPattern.test(email)) {
-    if (saveError) {
-      saveError.textContent = "Please enter a valid email address.";
-      saveError.classList.remove("hidden");
-    }
+  const policyError = passwordPolicyError(newPassword, {
+    email: accountEmailOnFile,
+    name: accountNameOnFile || (accountName ? accountName.value : ""),
+  });
+  if (policyError) {
+    showPasswordError(policyError);
     return;
   }
 
-  if (emailChanged && !currentPassword) {
-    if (saveError) {
-      saveError.textContent = "Enter your current password to change your email.";
-      saveError.classList.remove("hidden");
-    }
+  if (!expectedName || typedName !== expectedName) {
+    showPasswordError("Type your username to save the changes.");
     return;
   }
 
-  saveBtn.disabled = true;
-  const originalText = saveBtn.textContent;
-  saveBtn.textContent = "Saving...";
+  passwordChangeInFlight = true;
+  accPasswordConfirmBtn.disabled = true;
+  const originalText = accPasswordConfirmBtn.textContent;
+  accPasswordConfirmBtn.textContent = "Saving...";
 
   try {
-    // Persist the revised profile attributes on the server.
-    const res = await fetch("/auth/me", {
-      method: "PUT",
+    const res = await fetch("/auth/change-password", {
+      method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
-      body: JSON.stringify({
-        name,
-        email,
-        ...(emailChanged ? { currentPassword } : {}),
-      }),
+      body: JSON.stringify({ currentPassword, newPassword }),
     });
 
     if (!res.ok) {
       const data = await res.json().catch(() => ({}));
-      if (saveError) {
-        saveError.textContent = data.error || "Failed to save changes.";
-        saveError.classList.remove("hidden");
-      }
+      showPasswordError(data.error || "Failed to change password.");
       return;
     }
 
-    const user = await res.json();
-    if (accountName) accountName.value = user.name;
-    if (accountEmail) accountEmail.value = user.email;
-    accountEmailOnFile = user.email || accountEmailOnFile;
-    if (accountCurrentPassword) accountCurrentPassword.value = "";
-
-    const saveModalText = document.getElementById("saveModalText");
-    if (saveModalText) {
-      saveModalText.textContent = user.pendingEmail
-        ? `Check ${user.pendingEmail} to confirm your new email. Until you confirm it, sign in with ${user.email}.`
-        : "Your account changes have been saved successfully.";
-    }
-
-    saveModal.style.display = "flex";
+    hideAccPasswordModal();
+    showAccountSaveMessage("Your password has been changed.");
   } catch (err) {
-    console.error("Save account error:", err);
-    if (saveError) {
-      saveError.textContent = "Network error. Please try again.";
-      saveError.classList.remove("hidden");
-    }
+    console.error("Change password error:", err);
+    showPasswordError("Network error. Please try again.");
   } finally {
-    saveBtn.disabled = false;
-    saveBtn.textContent = originalText;
+    passwordChangeInFlight = false;
+    accPasswordConfirmBtn.disabled = false;
+    accPasswordConfirmBtn.textContent = originalText;
   }
 }
 
-saveBtn.addEventListener("click", saveAccountChanges);
+if (accPasswordConfirmBtn) accPasswordConfirmBtn.addEventListener("click", changeAccountPassword);
+
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && accPasswordModal && !accPasswordModal.classList.contains("hidden")) {
+    changeAccountPassword();
+  }
+});
 
 okBtn.addEventListener("click", () => {saveModal.style.display = "none"});
 

@@ -231,6 +231,75 @@ describe("Charcoalnotes accounts and notes", { concurrency: false }, () => {
     expectResult(actual, expected);
   });
 
+  test("profile changes require MAKE CHANGES and save only the selected field", async () => {
+    const email = testEmail();
+    const newEmail = testEmail();
+    const password = "Notebook-9k";
+    const name = "Profile Tester";
+    const newName = "Updated Name";
+    const confirmation = "MAKE CHANGES";
+    const registration = await request("POST", "/auth/register", {
+      body: { name, email, password },
+    });
+    assert.equal(registration.status, 200);
+    const { id } = registration.body;
+    const { cookie } = registration;
+
+    expectResult(await request("PATCH", "/auth/me", { body: { name: newName, confirmation } }), {
+      status: 401, body: { error: "Not logged in" },
+    });
+    for (const phrase of [undefined, "make changes", "MAKE CHANGES "]) {
+      expectResult(await request("PATCH", "/auth/me", {
+        cookie, body: { name: newName, confirmation: phrase },
+      }), {
+        status: 400, body: { error: "Type MAKE CHANGES in capital letters." },
+      });
+    }
+    expectResult(await request("PATCH", "/auth/me", {
+      cookie, body: { name: newName, email: newEmail, confirmation },
+    }), {
+      status: 400, body: { error: "Change either your username or your email." },
+    });
+    expectResult(await request("GET", "/auth/me", { cookie }), {
+      status: 200, body: { id, name, email },
+    });
+
+    await pool.query(
+      `UPDATE "session" SET sess = (sess::jsonb - 'passwordAuthenticatedAt')::json
+       WHERE sess->>'userId' = $1`,
+      [String(id)]
+    );
+    expectResult(await request("PATCH", "/auth/me", {
+      cookie, body: { name: ` ${newName} `, confirmation },
+    }), {
+      status: 200, body: { id, name: newName, email },
+    });
+    const emailChange = { email: newEmail.toUpperCase(), confirmation };
+    expectResult(await request("PATCH", "/auth/me", { cookie, body: emailChange }), {
+      status: 403, body: { error: "Sign out and sign back in before changing your email." },
+    });
+    expectResult(await request("PUT", "/auth/me", { cookie, body: { name: newName, email: newEmail } }), {
+      status: 400, body: { error: "Current password is required to change your email" },
+    });
+
+    const signedIn = await request("POST", "/auth/login", { body: { email, password } });
+    assert.equal(signedIn.status, 200);
+    expectResult(await request("PATCH", "/auth/me", {
+      cookie: signedIn.cookie, body: { email: account.email, confirmation },
+    }), {
+      status: 409, body: { error: "Email already in use" },
+    });
+    expectResult(await request("PATCH", "/auth/me", { cookie: signedIn.cookie, body: emailChange }), {
+      status: 200, body: { id, name: newName, email: newEmail },
+    });
+    expectResult(await request("GET", "/auth/me", { cookie: signedIn.cookie }), {
+      status: 200, body: { id, name: newName, email: newEmail },
+    });
+    expectResult(await request("GET", "/auth/me", { cookie }), {
+      status: 401, body: { error: "Not logged in" },
+    });
+  });
+
   test("login rejects missing credentials and a wrong password", async () => {
     const cases = [
       {
@@ -281,6 +350,56 @@ describe("Charcoalnotes accounts and notes", { concurrency: false }, () => {
     const actual = await request("POST", "/auth/login", { body: input });
     expectResult(actual, expected);
     account.cookie = actual.cookie;
+  });
+
+  test("a signed-in user can change their password, and the old password stops working", async () => {
+    const missing = await request("POST", "/auth/change-password", {
+      body: { currentPassword: account.password, newPassword: "Shelf-Note-2" },
+    });
+    expectResult(missing, { status: 401, body: { error: "Not logged in" } });
+
+    const wrong = await request("POST", "/auth/change-password", {
+      cookie: account.cookie,
+      body: { currentPassword: "wrong-password", newPassword: "Shelf-Note-2" },
+    });
+    expectResult(wrong, { status: 403, body: { error: "Current password is incorrect" } });
+
+    const same = await request("POST", "/auth/change-password", {
+      cookie: account.cookie,
+      body: { currentPassword: account.password, newPassword: account.password },
+    });
+    expectResult(same, {
+      status: 400,
+      body: { error: "New password must be different from your current password" },
+    });
+
+    const nextPassword = "Shelf-Note-2";
+    const changed = await request("POST", "/auth/change-password", {
+      cookie: account.cookie,
+      body: { currentPassword: account.password, newPassword: nextPassword },
+    });
+    expectResult(changed, { status: 200, body: { message: "Password changed" } });
+
+    const stillSignedIn = await request("GET", "/auth/me", { cookie: account.cookie });
+    expectResult(stillSignedIn, {
+      status: 200,
+      body: { id: account.id, name: account.name, email: account.email },
+    });
+
+    const oldLogin = await request("POST", "/auth/login", {
+      body: { email: account.email, password: account.password },
+    });
+    expectResult(oldLogin, { status: 401, body: { error: "Invalid email or password" } });
+
+    account.password = nextPassword;
+    const newLogin = await request("POST", "/auth/login", {
+      body: { email: account.email, password: account.password },
+    });
+    expectResult(newLogin, {
+      status: 200,
+      body: { id: account.id, name: account.name, email: account.email },
+    });
+    account.cookie = newLogin.cookie;
   });
 
   test("a signed-in user can create, update, and delete their own notes, and another account cannot", async () => {
