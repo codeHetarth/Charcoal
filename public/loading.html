@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Starting Charcoalnotes</title>
+  <link rel="icon" type="image/png" href="/Logo/logo32x32.png">
+  <style>
+    html, body {
+      margin: 0;
+      height: 100%;
+      background: #121212;
+      color: #ffffff;
+      font-family: Arial, sans-serif;
+    }
+    .logo {
+      position: fixed;
+      left: 50%;
+      top: calc(50% - 202px);
+      width: 144px;
+      height: 144px;
+      transform: translateX(-50%);
+    }
+    img {
+      width: 144px;
+      height: 144px;
+      border-radius: 22px;
+      display: block;
+    }
+    .progress {
+      position: fixed;
+      left: 50%;
+      top: calc(50% + 86px);
+      width: 180px;
+      height: 6px;
+      transform: translateX(-50%);
+      background: #2c2c2c;
+      border-radius: 999px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: #006400;
+      border-radius: 999px;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="logo">
+      <img src="/Logo/Logo.png" alt="">
+    </div>
+    <div class="progress" role="progressbar" aria-label="Starting up" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+      <div class="progress-fill"></div>
+    </div>
+  </main>
+  <script>
+    const BOOT_KEY = "charcoalnotes-boot-ms";
+
+    function bootSamples() {
+      try {
+        const raw = JSON.parse(localStorage.getItem(BOOT_KEY) || "[]");
+        if (!Array.isArray(raw)) return [];
+        return raw.filter((n) => typeof n === "number" && n >= 200 && n <= 180000).slice(-5);
+      } catch {
+        return [];
+      }
+    }
+
+    function expectedBoot() {
+      const samples = bootSamples();
+      if (!samples.length) return 60000;
+      const sorted = [...samples].sort((a, b) => a - b);
+      const mid = Math.floor(sorted.length / 2);
+      return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+    }
+
+    function rememberBoot(elapsed) {
+      if (elapsed < 1000) return;
+      try {
+        const samples = bootSamples();
+        samples.push(elapsed);
+        localStorage.setItem(BOOT_KEY, JSON.stringify(samples.slice(-5)));
+      } catch {
+        // Storage can be blocked. The bar still finishes when the app answers.
+      }
+    }
+
+    function setProgress(value) {
+      const pct = Math.max(0, Math.min(100, value));
+      const bar = document.querySelector(".progress");
+      const fill = document.querySelector(".progress-fill");
+      fill.style.width = pct + "%";
+      bar.setAttribute("aria-valuenow", String(Math.round(pct)));
+    }
+
+    function progressFor(elapsed, expected) {
+      if (elapsed <= expected) return (elapsed / expected) * 90;
+      const extra = 1 - Math.exp(-(elapsed - expected) / expected);
+      return 90 + extra * 9;
+    }
+
+    async function waitForApp() {
+      const started = Date.now();
+      const expected = expectedBoot();
+      let done = false;
+
+      function tick() {
+        if (done) return;
+        setProgress(progressFor(Date.now() - started, expected));
+        requestAnimationFrame(tick);
+      }
+      requestAnimationFrame(tick);
+
+      while (Date.now() - started < 120000) {
+        try {
+          const response = await fetch(location.href, {
+            cache: "no-store",
+            credentials: "same-origin",
+            redirect: "follow",
+            headers: { Accept: "*/*" },
+          });
+          if ((response.headers.get("x-charcoalnotes") || "") === "app") {
+            done = true;
+            rememberBoot(Date.now() - started);
+            setProgress(100);
+            await new Promise((resolve) => setTimeout(resolve, 200));
+            location.reload();
+            return;
+          }
+        } catch {
+          // Keep waiting while the connection is still opening.
+        }
+        await new Promise((resolve) => setTimeout(resolve, 2500));
+      }
+      done = true;
+      setProgress(100);
+      location.reload();
+    }
+
+    if (location.pathname === "/loading.html") {
+      location.replace("/landingpage/home");
+    } else {
+      waitForApp();
+    }
+  </script>
+</body>
+</html>

@@ -214,6 +214,8 @@ app.use((req, res, next) => {
   res.setHeader("X-Frame-Options", "DENY");
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Referrer-Policy", "no-referrer");
+  // Marks responses from this app. The loading page treats anything else as Render still waking the service.
+  res.setHeader("X-Charcoalnotes", "app");
   next();
 });
 
@@ -667,6 +669,7 @@ app.get("/robots.txt", (req, res) => {
       "Disallow: /forgotpassword",
       "Disallow: /resetpassword",
       "Disallow: /landingpage/account",
+      "Disallow: /loading.html",
       "",
       `Sitemap: ${origin}/sitemap.xml`,
       "",
