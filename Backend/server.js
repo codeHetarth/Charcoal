@@ -23,7 +23,7 @@ const ACCOUNT_NOTES_MAX = 500;
 const GUEST_MAX_NOTES = 50;
 const GUEST_MAX_BYTES = 256 * 1024;
 const GUEST_SESSION_MS = 24 * 60 * 60 * 1000;
-const ACCOUNT_SESSION_MS = 7 * 24 * 60 * 60 * 1000;
+const ACCOUNT_SESSION_MS = 3 * 24 * 60 * 60 * 1000;
 const isProduction = process.env.NODE_ENV === "production";
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 const COMMON_PASSWORDS = new Set([
