@@ -1,6 +1,7 @@
-const CACHE = "charcoalnotes-shell-v18";
+const CACHE = "charcoalnotes-shell-v19";
 const SHELL = "/loading.html";
 const LOGO = "/Logo/Logo.png";
+const PASSTHROUGH = new Set(["/robots.txt", "/sitemap.xml", "/llms.txt"]);
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
@@ -52,10 +53,13 @@ self.addEventListener("fetch", (event) => {
     return;
   }
 
+  // Keep crawler and SEO files on the real network response.
+  if (PASSTHROUGH.has(url.pathname)) return;
+
   if (request.mode !== "navigate" || url.pathname === SHELL) return;
 
   const userAgent = request.headers.get("user-agent") || "";
-  if (/bot|crawler|spider|slurp|facebookexternalhit/i.test(userAgent)) return;
+  if (/bot|crawler|spider|slurp|facebookexternalhit|google-inspectiontool|inspectiontool/i.test(userAgent)) return;
 
   event.respondWith(navigation(request));
 });
