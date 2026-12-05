@@ -308,26 +308,10 @@ const cookieBase = {
 // client-supplied forwarding header. Anywhere else the process is reached directly.
 app.set("trust proxy", process.env.RENDER === "true" ? 1 : false);
 
-// robots.txt and sitemap must answer before the session store touches Postgres.
-// A cold Render wake that stalls on the database otherwise makes Google treat
-// the whole site as blocked by robots.txt during a live inspection.
-app.get("/robots.txt", (req, res) => {
-  const origin = appBaseUrl();
-  // Temporary open file so Search Console can crawl while indexing the public pages.
-  // Private pages still send noindex. Restore the Disallow list after home is indexed.
-  res.type("text/plain");
-  res.set("Cache-Control", "public, max-age=300");
-  res.send(
-    [
-      "User-agent: *",
-      "Allow: /",
-      "",
-      `Sitemap: ${origin}/sitemap.xml`,
-      "",
-    ].join("\n")
-  );
-});
-
+// robots.txt is intentionally not served for now so Google treats the site as
+// fully crawlable (missing robots.txt = no crawl restrictions). Private pages
+// still send noindex. Restore a robots.txt route after public pages are indexed.
+// sitemap still answers before the session store touches Postgres.
 app.get("/sitemap.xml", (req, res) => {
   const origin = appBaseUrl();
   const urls = ["/landingpage/home", "/privacy", "/terms", "/legal"];
