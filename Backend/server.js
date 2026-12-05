@@ -313,23 +313,14 @@ app.set("trust proxy", process.env.RENDER === "true" ? 1 : false);
 // the whole site as blocked by robots.txt during a live inspection.
 app.get("/robots.txt", (req, res) => {
   const origin = appBaseUrl();
+  // Temporary open file so Search Console can crawl while indexing the public pages.
+  // Private pages still send noindex. Restore the Disallow list after home is indexed.
   res.type("text/plain");
   res.set("Cache-Control", "public, max-age=300");
   res.send(
     [
       "User-agent: *",
       "Allow: /",
-      "Allow: /landingpage/home",
-      "Allow: /landingpage/about",
-      "Allow: /privacy",
-      "Allow: /terms",
-      "Allow: /legal",
-      "Disallow: /notes",
-      "Disallow: /auth",
-      "Disallow: /forgotpassword",
-      "Disallow: /resetpassword",
-      "Disallow: /landingpage/account",
-      "Disallow: /loading.html",
       "",
       `Sitemap: ${origin}/sitemap.xml`,
       "",
