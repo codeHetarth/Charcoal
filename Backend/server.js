@@ -308,10 +308,34 @@ const cookieBase = {
 // client-supplied forwarding header. Anywhere else the process is reached directly.
 app.set("trust proxy", process.env.RENDER === "true" ? 1 : false);
 
-// robots.txt is intentionally not served for now so Google treats the site as
-// fully crawlable (missing robots.txt = no crawl restrictions). Private pages
-// still send noindex. Restore a robots.txt route after public pages are indexed.
-// sitemap still answers before the session store touches Postgres.
+// robots.txt and sitemap answer before the session store touches Postgres so a
+// cold Render wake that stalls on the database does not block crawler files.
+app.get("/robots.txt", (req, res) => {
+  const origin = appBaseUrl();
+  res.type("text/plain");
+  res.set("Cache-Control", "public, max-age=300");
+  res.send(
+    [
+      "User-agent: *",
+      "Allow: /",
+      "Allow: /landingpage/home",
+      "Allow: /landingpage/about",
+      "Allow: /privacy",
+      "Allow: /terms",
+      "Allow: /legal",
+      "Disallow: /notes",
+      "Disallow: /auth",
+      "Disallow: /forgotpassword",
+      "Disallow: /resetpassword",
+      "Disallow: /landingpage/account",
+      "Disallow: /loading.html",
+      "",
+      `Sitemap: ${origin}/sitemap.xml`,
+      "",
+    ].join("\n")
+  );
+});
+
 app.get("/sitemap.xml", (req, res) => {
   const origin = appBaseUrl();
   const urls = ["/landingpage/home", "/privacy", "/terms", "/legal"];
