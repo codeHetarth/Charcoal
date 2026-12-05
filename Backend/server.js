@@ -338,7 +338,7 @@ app.get("/robots.txt", (req, res) => {
 
 app.get("/sitemap.xml", (req, res) => {
   const origin = appBaseUrl();
-  const urls = ["/landingpage/home", "/privacy", "/terms", "/legal"];
+  const urls = ["/landingpage/home", "/landingpage/about", "/privacy", "/terms", "/legal"];
   const body = [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
