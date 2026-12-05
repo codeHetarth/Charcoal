@@ -308,6 +308,50 @@ const cookieBase = {
 // client-supplied forwarding header. Anywhere else the process is reached directly.
 app.set("trust proxy", process.env.RENDER === "true" ? 1 : false);
 
+// robots.txt and sitemap must answer before the session store touches Postgres.
+// A cold Render wake that stalls on the database otherwise makes Google treat
+// the whole site as blocked by robots.txt during a live inspection.
+app.get("/robots.txt", (req, res) => {
+  const origin = appBaseUrl();
+  res.type("text/plain");
+  res.set("Cache-Control", "public, max-age=300");
+  res.send(
+    [
+      "User-agent: *",
+      "Allow: /",
+      "Allow: /landingpage/home",
+      "Allow: /landingpage/about",
+      "Allow: /privacy",
+      "Allow: /terms",
+      "Allow: /legal",
+      "Disallow: /notes",
+      "Disallow: /auth",
+      "Disallow: /forgotpassword",
+      "Disallow: /resetpassword",
+      "Disallow: /landingpage/account",
+      "Disallow: /loading.html",
+      "",
+      `Sitemap: ${origin}/sitemap.xml`,
+      "",
+    ].join("\n")
+  );
+});
+
+app.get("/sitemap.xml", (req, res) => {
+  const origin = appBaseUrl();
+  const urls = ["/landingpage/home", "/privacy", "/terms", "/legal"];
+  const body = [
+    '<?xml version="1.0" encoding="UTF-8"?>',
+    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
+    ...urls.map((pagePath) => `  <url><loc>${escapeHtml(origin + pagePath)}</loc></url>`),
+    "</urlset>",
+    "",
+  ].join("\n");
+  res.type("application/xml");
+  res.set("Cache-Control", "public, max-age=300");
+  res.send(body);
+});
+
 app.use(
   session({
     store: sessionStore,
@@ -659,40 +703,6 @@ app.get("/auth/me", async (req, res) => {
 });
 
 // -------------------- NOTES ROUTES --------------------
-
-app.get("/robots.txt", (req, res) => {
-  const origin = appBaseUrl();
-  res.type("text/plain");
-  res.send(
-    [
-      "User-agent: *",
-      "Allow: /",
-      "Disallow: /notes",
-      "Disallow: /auth",
-      "Disallow: /forgotpassword",
-      "Disallow: /resetpassword",
-      "Disallow: /landingpage/account",
-      "Disallow: /loading.html",
-      "",
-      `Sitemap: ${origin}/sitemap.xml`,
-      "",
-    ].join("\n")
-  );
-});
-
-app.get("/sitemap.xml", (req, res) => {
-  const origin = appBaseUrl();
-  const urls = ["/landingpage/home", "/privacy", "/terms", "/legal"];
-  const body = [
-    '<?xml version="1.0" encoding="UTF-8"?>',
-    '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-    ...urls.map((pagePath) => `  <url><loc>${escapeHtml(origin + pagePath)}</loc></url>`),
-    "</urlset>",
-    "",
-  ].join("\n");
-  res.type("application/xml");
-  res.send(body);
-});
 
 app.get("/llms.txt", (req, res) => {
   const origin = appBaseUrl();
