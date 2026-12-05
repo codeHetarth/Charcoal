@@ -317,12 +317,6 @@ app.get("/robots.txt", (req, res) => {
   res.send(
     [
       "User-agent: *",
-      "Allow: /",
-      "Allow: /landingpage/home",
-      "Allow: /landingpage/about",
-      "Allow: /privacy",
-      "Allow: /terms",
-      "Allow: /legal",
       "Disallow: /notes",
       "Disallow: /auth",
       "Disallow: /forgotpassword",
